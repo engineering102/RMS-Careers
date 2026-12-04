@@ -20,8 +20,9 @@ export const APPS = ['web', 'admin', 'student', 'tutor'];
  * Apps that have never been deployed and are waiting for their launch (tutor plan §13.5). They are left out of automatic
  * deploys and of a dispatched `all`, so merges do not fail on a missing baseline; the first deploy is an explicit
  * single-app bootstrap dispatch. Remove the app from this list in the PR that follows its verified bootstrap.
+ * Empty since the tutor launch: tutor was bootstrapped on 2026-10-31 and is now deployed like the others.
  */
-export const PRE_LAUNCH_APPS = ['tutor'];
+export const PRE_LAUNCH_APPS = [];
 /** Apps that automatic deploys and a dispatched `all` cover. */
 export const AUTO_DEPLOY_APPS = APPS.filter((app) => !PRE_LAUNCH_APPS.includes(app));
 export const ENVIRONMENTS = { web: 'production-web', admin: 'production-admin', student: 'production-student', tutor: 'production-tutor' };

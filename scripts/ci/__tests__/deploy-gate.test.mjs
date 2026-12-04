@@ -43,7 +43,7 @@ describe('deploySwitch: the master switch is off unless it is exactly "true"', (
 describe('evaluateTrigger: workflow_run', () => {
   test('uses the head_sha CI ran on, never GITHUB_SHA (the default-branch tip), and targets every app for real', () => {
     const t = trigger();
-    assert.deepEqual([t.proceed, t.sha, t.triggeringRun, t.apps, t.bootstrap, t.dryRun], [true, S, { id: 500, attempt: 1 }, ['web', 'admin', 'student'], false, false]);
+    assert.deepEqual([t.proceed, t.sha, t.triggeringRun, t.apps, t.bootstrap, t.dryRun], [true, S, { id: 500, attempt: 1 }, ['web', 'admin', 'student', 'tutor'], false, false]);
     assert.notEqual(t.sha, TIP);
   });
   test('a CI run that did not succeed is a quiet no-op, not an error and not a deploy', () => {
@@ -88,10 +88,10 @@ describe('evaluateTrigger: workflow_run', () => {
 });
 
 describe('evaluateTrigger: workflow_dispatch', () => {
-  test('a rehearsal of the dispatched main tip; app "all" targets the three apps; the switch is not needed', () => {
+  test('a rehearsal of the dispatched main tip; app "all" targets all four apps; the switch is not needed', () => {
     for (const enabled of [undefined, '', 'false', 'TRUE']) {
       const t = dispatch({}, { enabled });
-      assert.deepEqual([t.proceed, t.sha, t.triggeringRun, t.apps, t.bootstrap, t.dryRun], [true, TIP, null, ['web', 'admin', 'student'], false, true], String(enabled));
+      assert.deepEqual([t.proceed, t.sha, t.triggeringRun, t.apps, t.bootstrap, t.dryRun], [true, TIP, null, ['web', 'admin', 'student', 'tutor'], false, true], String(enabled));
     }
   });
   test('a REAL run needs the master switch to be exactly "true", however it was started', () => {
@@ -107,16 +107,13 @@ describe('evaluateTrigger: workflow_dispatch', () => {
     const t = dispatch({ bootstrap: 'true', app: 'student', dry_run: 'false' });
     assert.deepEqual([t.bootstrap, t.apps], [true, ['student']]);
   });
-  test('a pre-launch app (tutor) is never part of an automatic run or of "all", only of its own explicit dispatch', () => {
+  test('after its launch, tutor is part of automatic runs and of "all" like every other app', () => {
     assert.deepEqual(APPS, ['web', 'admin', 'student', 'tutor']);
-    assert.deepEqual(PRE_LAUNCH_APPS, ['tutor']);
-    assert.deepEqual(AUTO_DEPLOY_APPS, ['web', 'admin', 'student']);
-    assert.ok(!trigger().apps.includes('tutor'), 'automatic run');
-    assert.ok(!dispatch({ app: 'all', dry_run: 'false' }).apps.includes('tutor'), 'dispatched all');
-    // The launch path: an explicit single-app bootstrap, rehearsed first.
-    assert.deepEqual(dispatch({ app: 'tutor', bootstrap: 'true' }).apps, ['tutor']);
-    const real = dispatch({ app: 'tutor', bootstrap: 'true', dry_run: 'false' });
-    assert.deepEqual([real.apps, real.bootstrap, real.dryRun], [['tutor'], true, false]);
+    assert.deepEqual(PRE_LAUNCH_APPS, []);
+    assert.deepEqual(AUTO_DEPLOY_APPS, ['web', 'admin', 'student', 'tutor']);
+    assert.ok(trigger().apps.includes('tutor'), 'automatic run');
+    assert.ok(dispatch({ app: 'all', dry_run: 'false' }).apps.includes('tutor'), 'dispatched all');
+    assert.deepEqual(dispatch({ app: 'tutor', dry_run: 'false' }).apps, ['tutor']);
     assert.throws(() => dispatch({ app: 'tutor', dry_run: 'false' }, { enabled: undefined }), /deploy-disabled/);
   });
   test('every pre-launch app is a real app', () => {

@@ -345,7 +345,7 @@ export async function runDeploy({
 
   let result;
   try {
-    result = await smoke({ app, baseUrl: PRODUCTION_URLS[app], ...smokeOptions });
+    result = await smoke({ app, baseUrl: PRODUCTION_URLS[app], deployChecks: true, ...smokeOptions });
   } catch (err) {
     throw new DeployError('smoke-error', `the smoke test could not run: ${err.message}${await settle(evidenceId, 'failure', `${DEPLOY.smokeFailed}: smoke test could not run`)}`);
   }

@@ -74,7 +74,7 @@ describe('middleware matcher', () => {
   const matches = (p: string) => new RegExp(`^${matcher}$`).test(p);
 
   it('skips api, static assets and the public auth routes', () => {
-    for (const p of ['/api/auth/session', '/api/session/revoked', '/_next/static/x.js', '/favicon.ico', '/login', '/activate', '/forgot-password', '/reset-password', '/resend-activation']) {
+    for (const p of ['/api/auth/session', '/api/session/revoked', '/api/health', '/_next/static/x.js', '/favicon.ico', '/login', '/activate', '/forgot-password', '/reset-password', '/resend-activation']) {
       expect(matches(p), p).toBe(false);
     }
   });
