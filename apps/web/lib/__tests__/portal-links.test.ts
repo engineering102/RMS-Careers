@@ -17,9 +17,9 @@ function sourceFiles(dir: string, out: string[] = []): string[] {
   return out;
 }
 
-describe('Tutor Portal links stay hidden until launch (launch-readiness L-5)', () => {
-  it('keeps the Tutor Portal unlaunched; flip TUTOR_PORTAL_LIVE only after tutor.rms-careers.com is deployed', () => {
-    expect(TUTOR_PORTAL_LIVE).toBe(false);
+describe('Tutor Portal public links (launched 2026-10-31; launch-readiness L-5)', () => {
+  it('shows the launched Tutor Portal at its canonical hyphenated host', () => {
+    expect(TUTOR_PORTAL_LIVE).toBe(true);
     expect(TUTOR_PORTAL_URL).toBe(`https://${TUTOR_HOST}`);
   });
 
@@ -49,9 +49,9 @@ describe('Tutor Portal links stay hidden until launch (launch-readiness L-5)', (
     }
   );
 
-  it('does not advertise the tutor host in the FAQ while hidden', () => {
+  it('names the tutor host in the FAQ now that it is live', () => {
     const answers = faqContent.faqs.map((item) => item.answer).join('\n');
-    expect(answers).not.toContain(TUTOR_HOST);
+    expect(answers).toContain(TUTOR_HOST);
     expect(answers).toContain('admin.rms-careers.com');
   });
 });

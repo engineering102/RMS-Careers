@@ -1,13 +1,11 @@
 /**
- * Public links to the authenticated portals that are not yet launched.
+ * Public links to the authenticated portals.
  *
- * The Tutor Portal does not exist in production yet: tutor.rms-careers.com has no DNS record (launch-readiness
- * L-5), so every public link to it stays hidden until launch. Launch procedure
- * (docs/plans/tutor-portal-implementation-plan.md §13.5): once the tutor Worker is deployed and
- * https://tutor.rms-careers.com/login answers, set TUTOR_PORTAL_LIVE to true and deploy the website. That one flag
- * restores the header, footer and /login links and the FAQ mention.
+ * The Tutor Portal launched on 2026-10-31 (tutor.rms-careers.com; launch-readiness L-5 resolved). This flag shows its
+ * header, footer and /login links and the FAQ mention. Setting it back to false hides every public tutor link again
+ * without touching the tutor app itself.
  */
-export const TUTOR_PORTAL_LIVE = false;
+export const TUTOR_PORTAL_LIVE = true;
 
 export const TUTOR_PORTAL_URL = 'https://tutor.rms-careers.com';
 
