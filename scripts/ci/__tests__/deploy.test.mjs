@@ -149,10 +149,12 @@ describe('deploy: the happy path writes intent, then evidence, in the specified 
     o.api.createDeployment = async (b) => { order.push(`record:${b.payload.phase}`); return create(b); };
     const wr = o.runWrangler;
     o.runWrangler = (args, extra) => { const r = wr(args, extra); order.push(wr.names().at(-1)); return r; };
-    o.smoke = async () => { order.push('smoke'); return { ok: true }; };
+    let smokeArgs;
+    o.smoke = async (x) => { order.push('smoke'); smokeArgs = x; return { ok: true }; };
     const r = await run(o);
     assert.deepEqual([r.ok, r.action, r.versionId], [true, 'deployed', VN]);
     assert.deepEqual(order, ['record:intent', 'deploy', 'live', 'view', 'record:evidence', 'smoke']);
+    assert.equal(smokeArgs.deployChecks, true, 'a fresh deploy also runs the database-touching checks');
 
     const intent = o.api.deployments.find((d) => d.id === r.intentId);
     const evidence = o.api.deployments.find((d) => d.id === r.evidenceId);

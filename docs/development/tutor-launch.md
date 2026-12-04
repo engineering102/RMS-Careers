@@ -1,8 +1,11 @@
 # Tutor Portal launch runbook
 
 Owner-operated steps that take `tutor.rms-careers.com` live (tutor plan §13.5). Everything in the repository is ready:
-the app, the admin tutor management, and the deploy pipeline, which holds the tutor app back as **pre-launch**
-(`PRE_LAUNCH_APPS = ['tutor']` in `scripts/ci/deploy-tracking.mjs`) so no merge can deploy it by accident.
+the app, the admin tutor management, and the deploy pipeline, which held the tutor app back as **pre-launch**
+(`PRE_LAUNCH_APPS` in `scripts/ci/deploy-tracking.mjs`) so no merge could deploy it by accident until step 8.
+
+**Status (2026-12-04):** steps 1–6 are done; the portal is live. Step 8 is engineering102/RMS-Careers#93 and step 9
+is engineering102/RMS-Careers#94 (merge it after step 7).
 
 Do the steps in order. Steps 1–4 change nothing that users can see. Step 5 creates the production Worker and its domain.
 
@@ -85,7 +88,8 @@ the overview, the review queue and a batch roster. Sign out.
 
 Open a pull request that removes `'tutor'` from `PRE_LAUNCH_APPS` in `scripts/ci/deploy-tracking.mjs` (and updates the
 pre-launch test in `scripts/ci/__tests__/deploy-gate.test.mjs`, which pins the list). From then on a merge that changes the tutor
-app deploys it like the others.
+app deploys it like the others. The first such merge deploys the current tutor build, and its smoke test also checks
+`/api/health` (one database read), so a wrong `POSTGRES_URL` secret fails the deploy record instead of passing silently.
 
 ## 9. Show the tutor links on the public website
 

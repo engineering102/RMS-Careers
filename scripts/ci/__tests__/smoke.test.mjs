@@ -5,7 +5,7 @@ import { execFile, spawnSync } from 'node:child_process';
 import { promisify } from 'node:util';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CHECKS, PRODUCTION_URLS, assertBaseUrl, judge, runSmoke } from '../smoke.mjs';
+import { CHECKS, DEPLOY_CHECKS, PRODUCTION_URLS, assertBaseUrl, judge, runSmoke } from '../smoke.mjs';
 
 const run = promisify(execFile);
 const cli = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'smoke.mjs');
@@ -90,6 +90,30 @@ describe('smoke checks', () => {
     const r = await runSmoke({ app: 'web', baseUrl: 'http://127.0.0.1:1', timeoutMs: 500, ...fast });
     assert.equal(r.ok, false);
     assert.match(r.results[0].problem, /request failed/);
+  });
+
+  test('deploy checks: tutor /api/health runs only with deployChecks, and a 503 from it fails the smoke', async () => {
+    const JSON_T = { 'content-type': 'application/json' };
+    const healthy = await open({ ...goodGate, '/api/health': [200, JSON_T, '{"ok":true}'] });
+    const plain = await runSmoke({ app: 'tutor', baseUrl: healthy.url, ...fast });
+    assert.deepEqual(plain.results.map((x) => x.path), ['/login', '/']);
+    assert.equal(healthy.hits['/api/health'], undefined, 'no database check without deployChecks (local artifact smoke, rollback)');
+    const full = await runSmoke({ app: 'tutor', baseUrl: healthy.url, deployChecks: true, ...fast });
+    assert.equal(full.ok, true, JSON.stringify(full.results));
+    assert.deepEqual(full.results.map((x) => x.path), ['/login', '/', '/api/health']);
+
+    const broken = await open({ ...goodGate, '/api/health': [503, JSON_T, '{"ok":false}'] });
+    const bad = await runSmoke({ app: 'tutor', baseUrl: broken.url, deployChecks: true, ...fast });
+    assert.equal(bad.ok, false);
+    assert.match(bad.results.find((x) => x.path === '/api/health').problem, /expected status 200, got 503/);
+  });
+
+  test('deploy checks add nothing for apps without any', async () => {
+    assert.deepEqual(Object.keys(DEPLOY_CHECKS), ['tutor']);
+    const s = await open(goodGate);
+    const r = await runSmoke({ app: 'student', baseUrl: s.url, deployChecks: true, ...fast });
+    assert.equal(r.ok, true);
+    assert.equal(r.results.length, CHECKS.student.length);
   });
 
   test('requests carry no credentials, no cookies and do not follow redirects', async () => {

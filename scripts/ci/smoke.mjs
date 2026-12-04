@@ -10,8 +10,11 @@
  *   node scripts/ci/smoke.mjs --app student --production
  *
  * Exit 0 only when every check of the app passes within the attempt budget. Expectations were observed on the live
- * sites: www serves /, /robots.txt, /sitemap.xml; admin and student serve /login and redirect / to /login. tutor follows the
- * same login gate (verified in local workerd; not yet live).
+ * sites: www serves /, /robots.txt, /sitemap.xml; admin, student and tutor serve /login and redirect / to /login.
+ *
+ * DEPLOY_CHECKS run only after a production deploy (`deployChecks: true`, CLI `--deploy-checks`). They read the
+ * database, so they are skipped by the local artifact smoke (placeholder database) and by rollbacks (an older version
+ * may predate the route).
  */
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -38,6 +41,11 @@ export const CHECKS = {
   admin: loginGate,
   student: loginGate,
   tutor: loginGate
+};
+
+/** Database-touching checks, after a deploy only. tutor: /api/health reads the tutors table and answers { ok }. */
+export const DEPLOY_CHECKS = {
+  tutor: [{ path: '/api/health', status: 200, type: /^application\/json\b/i }]
 };
 
 const sleepMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -76,12 +84,12 @@ export function assertBaseUrl(raw) {
 }
 
 /**
- * @param {{app: string, baseUrl: string, attempts?: number, delayMs?: number, timeoutMs?: number,
+ * @param {{app: string, baseUrl: string, deployChecks?: boolean, attempts?: number, delayMs?: number, timeoutMs?: number,
  *          fetchImpl?: typeof fetch, sleep?: (ms: number) => Promise<void>}} opts
  */
-export async function runSmoke({ app, baseUrl, attempts = 10, delayMs = 6000, timeoutMs = 20000, fetchImpl = fetch, sleep = sleepMs }) {
-  const checks = CHECKS[app];
-  if (!checks) throw new Error(`unknown app "${app}" (web | admin | student | tutor)`);
+export async function runSmoke({ app, baseUrl, deployChecks = false, attempts = 10, delayMs = 6000, timeoutMs = 20000, fetchImpl = fetch, sleep = sleepMs }) {
+  if (!CHECKS[app]) throw new Error(`unknown app "${app}" (web | admin | student | tutor)`);
+  const checks = deployChecks ? [...CHECKS[app], ...(DEPLOY_CHECKS[app] ?? [])] : CHECKS[app];
   const base = assertBaseUrl(baseUrl);
   const results = [];
   for (const check of checks) {
@@ -120,7 +128,7 @@ async function main() {
   if (!CHECKS[app]) throw new Error(`--app must be one of ${Object.keys(CHECKS).join(', ')}`);
   if (!opts['base-url'] && opts.production !== 'true') throw new Error('give --base-url <url> or --production (never an implicit default)');
   const baseUrl = opts['base-url'] ?? PRODUCTION_URLS[app];
-  const result = await runSmoke({ app, baseUrl, attempts: Number(opts.attempts ?? 10), delayMs: Number(opts['delay-ms'] ?? 6000) });
+  const result = await runSmoke({ app, baseUrl, deployChecks: opts['deploy-checks'] === 'true', attempts: Number(opts.attempts ?? 10), delayMs: Number(opts['delay-ms'] ?? 6000) });
   process.stdout.write(`${JSON.stringify(result, null, 2)}\n`);
   for (const r of result.results.filter((x) => !x.ok)) process.stdout.write(`::error title=smoke-failed::${app} ${r.path}: ${r.problem}\n`);
   if (!result.ok) process.exitCode = 1;

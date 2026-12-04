@@ -321,7 +321,7 @@ describe('runRollback: real run', () => {
     o.api.createDeployment = async (b) => { order.push('record'); return create(b); };
     const wr = fakeWrangler({ live: [VB, VB, VA] });
     const run = (args) => { const r = wr(args); order.push(wr.names().at(-1)); return r; };
-    const r = await runRollback({ ...o, runWrangler: run, smoke: async (x) => { order.push('smoke'); assert.equal(x.baseUrl, 'https://www.rms-careers.com'); return { ok: true }; } });
+    const r = await runRollback({ ...o, runWrangler: run, smoke: async (x) => { order.push('smoke'); assert.equal(x.baseUrl, 'https://www.rms-careers.com'); assert.ok(!x.deployChecks, 'an older version may predate the deploy-check routes'); return { ok: true }; } });
     assert.equal(r.ok, true);
     assert.deepEqual(order, ['live', 'view', 'record', 'live', 'rollback', 'live', 'smoke']);
     assert.deepEqual(o.api.calls[0], ['create', 'rollback', A, VA, 'production-web']);

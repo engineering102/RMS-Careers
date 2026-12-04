@@ -12,8 +12,7 @@
         "binding": "ASSETS"
     },
     // The first deploy creates the custom domain (and its DNS record) for tutor.rms-careers.com.
-    // Pre-launch: automatic deploys skip this Worker (PRE_LAUNCH_APPS in scripts/ci/deploy-tracking.mjs) until the
-    // explicit bootstrap in docs/development/tutor-launch.md.
+    // Bootstrapped on 2026-10-31 (docs/development/tutor-launch.md); automatic deploys now cover this Worker like the others.
     "routes": [
         {
             "pattern": "tutor.rms-careers.com",

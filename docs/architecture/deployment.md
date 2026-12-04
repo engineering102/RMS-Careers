@@ -88,8 +88,8 @@ Config: `apps/admin/wrangler.jsonc`, `open-next.config.ts`. Scripts: `pnpm --fil
 
 Not used by code (do not set): `NEXTAUTH_URL`, `AUTH_URL`, `AUTH_TRUST_HOST` (`trustHost: true` is set in `lib/auth.config.ts`).
 
-### `apps/tutor` (Cloudflare Workers via OpenNext, `tutor.rms-careers.com`; not yet deployed)
-Config: `apps/tutor/wrangler.jsonc`, `open-next.config.ts`. Worker `rms-tutor`, flags `nodejs_compat` + `global_fetch_strictly_public`, rate-limit namespaces 1401 and 1402, observability on, no placement. The deploy pipeline treats it as **pre-launch** (`PRE_LAUNCH_APPS`): automatic deploys skip it until the bootstrap in [`docs/development/tutor-launch.md`](../development/tutor-launch.md).
+### `apps/tutor` (Cloudflare Workers via OpenNext, `tutor.rms-careers.com`; live since 2026-10-31)
+Config: `apps/tutor/wrangler.jsonc`, `open-next.config.ts`. Worker `rms-tutor`, flags `nodejs_compat` + `global_fetch_strictly_public`, rate-limit namespaces 1401 and 1402, observability on, placement targeted at `aws:ap-southeast-1` (next to the production database). It was bootstrapped through [`docs/development/tutor-launch.md`](../development/tutor-launch.md) and is now deployed automatically like the other apps. After each deploy the smoke test also checks `GET /api/health`, which reads the database.
 
 | Variable | Kind | Description | Production value |
 | :--- | :--- | :--- | :--- |
