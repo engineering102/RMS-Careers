@@ -1,7 +1,9 @@
 import React from 'react';
-import { Check, ExternalLink, Link2, Loader2, NotebookPen } from 'lucide-react';
+import { Check, ExternalLink, Link2, Loader2, NotebookPen, PlayCircle } from 'lucide-react';
 import type { DSAQuestion, StudentProblemProgress } from '@/lib/types/dsa';
 import { formatDate } from '@/lib/format/datetime';
+import { solutionVideoFor } from '@/lib/data/dsa-solution-videos';
+import { SolutionVideoDialog } from './solution-video-dialog';
 
 interface ProblemRowProps {
   question: DSAQuestion;
@@ -26,7 +28,10 @@ export const DIFFICULTY_PILL: Record<string, string> = {
   hard: 'border-destructive/30 bg-destructive/10 text-destructive'
 };
 
-/** Shared column template so the header row and problem rows line up: status, #, problem, practice, notes, difficulty. */
+/**
+ * Shared column template so the header row and problem rows line up: status, #, problem, practice (+ solution
+ * video), notes, difficulty.
+ */
 export const PROBLEM_GRID =
   'grid grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-3 md:grid-cols-[3rem_2.75rem_minmax(0,1fr)_4.5rem_4.5rem_5.5rem]';
 
@@ -53,6 +58,7 @@ export function ProblemRow({ question, position, progress, isSaving = false, onS
   const isSolved = Boolean(progress?.isCompleted);
   const hasNotes = Boolean(progress?.notes);
   const submissionUrl = progress?.submissionUrl || null;
+  const solutionVideo = solutionVideoFor(question.slug);
 
   return (
     <div
@@ -132,6 +138,22 @@ export function ProblemRow({ question, position, progress, isSaving = false, onS
           </a>
         ) : (
           <span className="hidden h-8 w-8 md:inline-block" aria-hidden />
+        )}
+        {solutionVideo && (
+          <SolutionVideoDialog
+            title={question.title}
+            video={solutionVideo}
+            trigger={
+              <button
+                type="button"
+                className={`${iconButton} text-primary`}
+                aria-label={`Watch the solution video for ${question.title}`}
+                title="Solution video"
+              >
+                <PlayCircle className="h-4 w-4" />
+              </button>
+            }
+          />
         )}
         {submissionUrl && (
           <a
