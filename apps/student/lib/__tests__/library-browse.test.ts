@@ -3,6 +3,7 @@ import {
   countByFormat,
   getLibrarySubject,
   groupByFormat,
+  inSeriesOrder,
   libraryItemHref,
   libraryViewHref,
   LIBRARY_SUBJECTS,
@@ -10,6 +11,7 @@ import {
   scopeItems,
   searchItems,
   subjectShelves,
+  topicSections,
   topicsOf
 } from '../library/browse';
 import type { LibraryCatalogItem } from '../types/library';
@@ -25,7 +27,10 @@ const item = (patch: Partial<LibraryCatalogItem> & Pick<LibraryCatalogItem, 'id'
   difficulty: null,
   programCode: 'CRP',
   thumbnailUrl: null,
-  ...patch
+  sequence: null,
+  ...patch,
+  // Subjects without group rules section by topic; tests that need another section pass group.
+  group: patch.group !== undefined ? patch.group : (patch.topic ?? null)
 });
 
 // Newest first, as the catalog query returns them.
@@ -169,5 +174,41 @@ describe('search', () => {
     expect(ids('complexity quizzes')).toEqual(['q1']);
     expect(ids('complexity lectures')).toEqual([]);
     expect(ids('zzz')).toEqual([]);
+  });
+});
+
+describe('topic sections inside a format', () => {
+  it('splits a pile of notes into topics A to Z, with untopiced items last', () => {
+    const notes = [
+      item({ id: 'js1', topic: 'JavaScript' }),
+      item({ id: 'misc' }),
+      item({ id: 'css1', topic: 'CSS' }),
+      item({ id: 'html1', topic: 'HTML' }),
+      item({ id: 'js2', topic: 'JavaScript' })
+    ];
+    expect(topicSections(notes).map((s) => [s.topic, s.items.map((i) => i.id)])).toEqual([
+      ['CSS', ['css1']],
+      ['HTML', ['html1']],
+      ['JavaScript', ['js1', 'js2']],
+      [null, ['misc']]
+    ]);
+    expect(topicsOf(notes)).toEqual(['CSS', 'HTML', 'JavaScript']);
+  });
+
+  it('puts a series in its own order: sequenced topics first, items by sequence', () => {
+    const videos = [
+      item({ id: 'bs2', topic: 'Binary search', sequence: 902 }),
+      item({ id: 'loose', topic: 'Arrays extra' }),
+      item({ id: 'lc1', topic: 'Loops and conditions', sequence: 103 }),
+      item({ id: 'bs1', topic: 'Binary search', sequence: 901 }),
+      item({ id: 'lc0', topic: 'Loops and conditions', sequence: 101 })
+    ];
+    expect(topicsOf(videos)).toEqual(['Loops and conditions', 'Binary search', 'Arrays extra']);
+    expect(topicSections(videos)[1].items.map((i) => i.id)).toEqual(['bs1', 'bs2']);
+  });
+
+  it('keeps the incoming order for items without a sequence, after the sequenced ones', () => {
+    const list = [item({ id: 'a' }), item({ id: 'b', sequence: 5 }), item({ id: 'c' }), item({ id: 'd', sequence: 1 })];
+    expect(inSeriesOrder(list).map((i) => i.id)).toEqual(['d', 'b', 'a', 'c']);
   });
 });
