@@ -3,6 +3,7 @@ import 'server-only';
 import { db, contentItems, programs, batchCurriculum } from '@rms/db';
 import { eq, ne, and, or, inArray, isNull, sql, desc, asc } from 'drizzle-orm';
 import { resolveContentSubject } from '@rms/db/content-subjects';
+import { resolveLibraryGroup } from '@/lib/data/library-groups';
 import { extractVideoMetadata } from '@/lib/content/metadata';
 import { videoThumbnailUrl } from '@/lib/content/video-url';
 import type { LibraryCatalogItem, LibraryContentType, LibraryDifficulty } from '@/lib/types/library';
@@ -105,6 +106,8 @@ export async function getLibraryCatalog(options: {
         subject: metaText('subject'),
         durationMinutes: metaText('durationMinutes'),
         difficulty: metaText('difficulty'),
+        sequence: metaText('sequence'),
+        section: metaText('section'),
         // Video keys, so lecture cards can show a thumbnail
         provider: metaText('provider'),
         videoId: metaText('videoId'),
@@ -128,17 +131,22 @@ export async function getLibraryCatalog(options: {
 
     return rows.map((r) => {
       const duration = r.durationMinutes === null ? NaN : Number(r.durationMinutes);
+      const sequence = r.sequence === null ? NaN : Number(r.sequence);
+      const topic = r.topic ?? r.category;
+      const subject = resolveContentSubject({ subject: r.subject, topic: r.topic, category: r.category, title: r.title });
       return {
         id: r.id,
         title: r.title,
         slug: r.slug,
         contentType: r.contentType as LibraryContentType,
         description: r.description?.trim() || null,
-        topic: r.topic ?? r.category,
-        subject: resolveContentSubject({ subject: r.subject, topic: r.topic, category: r.category, title: r.title }),
+        topic,
+        subject,
+        group: resolveLibraryGroup({ subject, section: r.section, topic, title: r.title }),
         durationMinutes: Number.isFinite(duration) && duration > 0 ? Math.round(duration) : null,
         difficulty: DIFFICULTIES.find((d) => d === r.difficulty) ?? null,
         programCode: r.programCode ?? DEFAULT_PROGRAM_CODE,
+        sequence: Number.isFinite(sequence) ? sequence : null,
         thumbnailUrl:
           r.contentType === 'lecture'
             ? videoThumbnailUrl(

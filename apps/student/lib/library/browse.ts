@@ -8,6 +8,7 @@ import {
   FALLBACK_SUBJECT_SLUG
 } from '@rms/db/content-subjects';
 import { getLibraryCategory, LIBRARY_CATEGORIES, type LibraryCategory } from '@/lib/data/library-categories';
+import { libraryGroupRank } from '@/lib/data/library-groups';
 import type { LibraryCatalogItem, LibraryContentType } from '@/lib/types/library';
 
 export interface LibrarySubject {
@@ -72,7 +73,7 @@ export function libraryViewHref(view: Partial<LibraryView>): string {
   return qs ? `/library?${qs}` : '/library';
 }
 
-/** Where a Library item opens. Quizzes and projects are taken from Assessments; DSA sheets from DSA Practice. */
+/** Where a Library item opens. Quizzes and projects are taken from Assessments; practice sheets from /dsa. */
 export function libraryItemHref(item: Pick<LibraryCatalogItem, 'id' | 'slug' | 'contentType'>): string {
   switch (item.contentType) {
     case 'dsa_sheet':
@@ -101,6 +102,7 @@ export function searchItems(items: LibraryCatalogItem[], query: string): Library
       item.title,
       item.description ?? '',
       item.topic ?? '',
+      item.group ?? '',
       getLibrarySubject(item.subject)?.label ?? '',
       getLibraryCategory(item.contentType)?.label ?? ''
     ]
@@ -110,11 +112,70 @@ export function searchItems(items: LibraryCatalogItem[], query: string): Library
   });
 }
 
-/** Distinct topics among the items, A to Z. */
-export function topicsOf(items: LibraryCatalogItem[]): string[] {
-  return Array.from(new Set(items.map((item) => item.topic).filter((t): t is string => Boolean(t)))).sort((a, b) =>
-    a.localeCompare(b)
+/** Label of the section that collects items with no section at all. */
+export const NO_TOPIC_LABEL = 'More';
+
+/**
+ * Items in series order: by sequence where they have one (lowest first), the rest after them in their incoming
+ * (newest first) order. Stable, so equal sequences keep the catalog's order.
+ */
+export function inSeriesOrder(items: LibraryCatalogItem[]): LibraryCatalogItem[] {
+  return items
+    .map((item, index) => ({ item, index }))
+    .sort((a, b) => {
+      const sa = a.item.sequence ?? Infinity;
+      const sb = b.item.sequence ?? Infinity;
+      return sa === sb ? a.index - b.index : sa - sb;
+    })
+    .map(({ item }) => item);
+}
+
+export interface TopicSection {
+  /** The section (item.group), or null for the items that have none (shown last, as NO_TOPIC_LABEL). */
+  topic: string | null;
+  items: LibraryCatalogItem[];
+}
+
+/**
+ * Items split into one section per group, so Web Development > Notes reads as HTML / CSS / JavaScript rather
+ * than one pile. Sections come in the subject's own order (library-groups), then sections whose items carry a
+ * sequence in series order (Pattern Path week 1, week 2, ...), then the rest A to Z; items with no section come
+ * last. Within a section items are in series order.
+ */
+export function topicSections(items: LibraryCatalogItem[]): TopicSection[] {
+  const byGroup = new Map<string, LibraryCatalogItem[]>();
+  const ungrouped: LibraryCatalogItem[] = [];
+  for (const item of items) {
+    if (!item.group) {
+      ungrouped.push(item);
+      continue;
+    }
+    const list = byGroup.get(item.group);
+    if (list) list.push(item);
+    else byGroup.set(item.group, [item]);
+  }
+  const firstSequence = (list: LibraryCatalogItem[]) =>
+    list.reduce((min, item) => (item.sequence !== null && item.sequence < min ? item.sequence : min), Infinity);
+  const rank = (section: TopicSection) => libraryGroupRank(section.items[0].subject, section.topic!);
+  const sections: TopicSection[] = Array.from(byGroup, ([topic, list]) => ({ topic, items: inSeriesOrder(list) })).sort(
+    (a, b) => {
+      const ra = rank(a);
+      const rb = rank(b);
+      if (ra !== rb) return ra - rb;
+      const sa = firstSequence(a.items);
+      const sb = firstSequence(b.items);
+      return sa === sb ? a.topic!.localeCompare(b.topic!) : sa - sb;
+    }
   );
+  if (ungrouped.length > 0) sections.push({ topic: null, items: inSeriesOrder(ungrouped) });
+  return sections;
+}
+
+/** Distinct sections among the items, in the order topicSections shows them. */
+export function topicsOf(items: LibraryCatalogItem[]): string[] {
+  return topicSections(items)
+    .map((section) => section.topic)
+    .filter((topic): topic is string => topic !== null);
 }
 
 export interface FormatCount {

@@ -169,7 +169,7 @@ export function NotesCard({ item }: { item: LibraryCatalogItem }) {
 }
 
 const PRACTICE_ACTION: Partial<Record<LibraryContentType, { eyebrow: string; action: string }>> = {
-  dsa_sheet: { eyebrow: 'Problem sheet', action: 'Open sheet' },
+  dsa_sheet: { eyebrow: 'Practice set', action: 'Start practising' },
   quiz: { eyebrow: 'Quiz', action: 'Go to quiz' },
   project: { eyebrow: 'Project', action: 'View project' }
 };

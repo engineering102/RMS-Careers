@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 import { useSearchParams } from 'next/navigation';
-import { ChevronRight, ListFilter, Search, SearchX, X } from 'lucide-react';
+import { ChevronRight, Search, SearchX, X } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
@@ -12,11 +12,14 @@ import {
   formatCount,
   getLibrarySubject,
   groupByFormat,
+  inSeriesOrder,
   libraryViewHref,
+  NO_TOPIC_LABEL,
   parseLibraryView,
   scopeItems,
   searchItems,
   subjectShelves,
+  topicSections,
   topicsOf,
   type FormatCount,
   type LibrarySubject,
@@ -29,6 +32,8 @@ import { FORMAT_ICONS, subjectToneStyle, subjectVisual, TONE_TILE } from './libr
 
 /** Content cards shown before "Show more". */
 const PAGE_SIZE = 24;
+/** Cards a topic section shows before "View all" when a format is split into topics. */
+const SECTION_PREVIEW = 6;
 
 const FOCUS =
   'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background';
@@ -117,7 +122,7 @@ export function LibraryBrowser({ items, programCodes }: LibraryBrowserProps) {
   // A topic left in the URL from another shelf must not silently empty this one.
   const topic = view.topic && topics.includes(view.topic) ? view.topic : null;
   const results = React.useMemo(
-    () => searchItems(topic ? scoped.filter((item) => item.topic === topic) : scoped, query),
+    () => searchItems(topic ? scoped.filter((item) => item.group === topic) : scoped, query),
     [scoped, topic, query]
   );
 
@@ -202,32 +207,20 @@ export function LibraryBrowser({ items, programCodes }: LibraryBrowserProps) {
           ) : (
             <div className="flex shrink-0 flex-col gap-3 sm:flex-row sm:items-center">
               {searchBox}
-              {topics.length > 0 && (
-                <div className="relative">
-                  <ListFilter
-                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                    aria-hidden="true"
-                  />
-                  <select
-                    aria-label="Filter by topic"
-                    value={topic ?? ''}
-                    onChange={(event) => refine({ topic: event.target.value || null })}
-                    className="h-10 w-full cursor-pointer appearance-none rounded-lg border border-input bg-card pl-9 pr-8 text-sm font-medium text-foreground focus:outline-none focus:ring-2 focus:ring-ring sm:w-auto sm:max-w-[14rem]"
-                  >
-                    <option value="">All topics</option>
-                    {topics.map((t) => (
-                      <option key={t} value={t}>
-                        {t}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              )}
             </div>
           )}
         </div>
 
         {level === 'subjects' && searchBox}
+
+        {level === 'content' && topics.length > 1 && (
+          <TopicChips
+            topics={topics}
+            items={scoped}
+            selected={topic}
+            onSelect={(next) => refine({ topic: next })}
+          />
+        )}
       </header>
 
       {items.length === 0 ? (
@@ -244,6 +237,9 @@ export function LibraryBrowser({ items, programCodes }: LibraryBrowserProps) {
           items={results}
           total={scoped.length}
           filtered={Boolean(query || topic)}
+          // Topic sections only for the whole shelf: a picked topic or a search reads as one list.
+          sectioned={!query && !topic}
+          onOpenTopic={(next) => navigate({ subject: view.subject, type: view.type, topic: next })}
           onReset={() => {
             setSearchText('');
             refine({ query: '', topic: null });
@@ -457,12 +453,64 @@ function FormatCard({
   );
 }
 
-/** Level 3. The content of one format, in that format's card style. */
+/**
+ * The topics of an open format as a row of chips (All, HTML, CSS, JavaScript ...), each with its count. Picking
+ * one narrows the shelf to that topic; All brings back the topic sections.
+ */
+function TopicChips({
+  topics,
+  items,
+  selected,
+  onSelect
+}: {
+  topics: string[];
+  items: LibraryCatalogItem[];
+  selected: string | null;
+  onSelect: (topic: string | null) => void;
+}) {
+  const counts = React.useMemo(() => {
+    const map = new Map<string, number>();
+    for (const item of items) if (item.group) map.set(item.group, (map.get(item.group) ?? 0) + 1);
+    return map;
+  }, [items]);
+  const chip = (active: boolean) =>
+    cn(
+      'inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3.5 py-1.5 text-sm font-medium transition-colors',
+      active
+        ? 'border-foreground bg-foreground text-background'
+        : 'border-border bg-card text-muted-foreground hover:border-border-strong hover:text-foreground',
+      FOCUS
+    );
+  return (
+    <div role="group" aria-label="Topics" className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 [scrollbar-width:thin]">
+      <button type="button" aria-pressed={selected === null} onClick={() => onSelect(null)} className={chip(selected === null)}>
+        All topics
+        <span className="tabular text-xs opacity-70">{items.length}</span>
+      </button>
+      {topics.map((t) => (
+        <button
+          key={t}
+          type="button"
+          aria-pressed={selected === t}
+          onClick={() => onSelect(selected === t ? null : t)}
+          className={chip(selected === t)}
+        >
+          {t}
+          <span className="tabular text-xs opacity-70">{counts.get(t) ?? 0}</span>
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** Level 3. The content of one format, in that format's card style, split into topic sections when it has them. */
 function ContentList({
   category,
   items,
   total,
   filtered,
+  sectioned,
+  onOpenTopic,
   onReset,
   onBack
 }: {
@@ -470,10 +518,14 @@ function ContentList({
   items: LibraryCatalogItem[];
   total: number;
   filtered: boolean;
+  sectioned: boolean;
+  onOpenTopic: (topic: string) => void;
   onReset: () => void;
   onBack: () => void;
 }) {
   const [shown, setShown] = React.useState(PAGE_SIZE);
+  const sections = React.useMemo(() => (sectioned ? topicSections(items) : []), [sectioned, items]);
+  const ordered = React.useMemo(() => inSeriesOrder(items), [items]);
 
   if (items.length === 0) {
     return filtered ? (
@@ -501,7 +553,47 @@ function ContentList({
     );
   }
 
-  const visible = items.slice(0, shown);
+  if (sections.length > 1) {
+    return (
+      <div className="space-y-10 border-t border-border pt-6">
+        <p className="text-sm text-muted-foreground" role="status">
+          <span className="tabular">{formatCount(category, total)}</span> in{' '}
+          <span className="tabular">{sections.length}</span> topics
+        </p>
+        {sections.map((section, index) => {
+          const id = `library-topic-${index}`;
+          return (
+            <section key={section.topic ?? ''} aria-labelledby={id} className="space-y-4">
+              <div className="flex items-baseline justify-between gap-4 border-b border-border pb-2">
+                <div className="flex min-w-0 items-baseline gap-2">
+                  <h2 id={id} className="truncate text-lg font-semibold tracking-tight text-foreground">
+                    {section.topic ?? NO_TOPIC_LABEL}
+                  </h2>
+                  <span className="tabular shrink-0 text-sm text-muted-foreground">{section.items.length}</span>
+                </div>
+                {section.topic !== null && section.items.length > SECTION_PREVIEW && (
+                  <button
+                    type="button"
+                    onClick={() => onOpenTopic(section.topic!)}
+                    className={cn('flex shrink-0 items-center gap-1 rounded text-sm font-medium text-foreground hover:underline', FOCUS)}
+                  >
+                    View all {section.items.length}
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                )}
+              </div>
+              <FormatItems
+                type={category.type}
+                items={section.topic === null ? section.items : section.items.slice(0, SECTION_PREVIEW)}
+              />
+            </section>
+          );
+        })}
+      </div>
+    );
+  }
+
+  const visible = ordered.slice(0, shown);
   return (
     <div className="space-y-5 border-t border-border pt-6">
       <p className="text-sm text-muted-foreground" role="status">

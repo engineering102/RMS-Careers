@@ -6,8 +6,8 @@ import {
   Braces,
   Briefcase,
   Calculator,
-  Code2,
   Cpu,
+  Dumbbell,
   FileText,
   FolderGit2,
   Globe,
@@ -23,7 +23,7 @@ import type { LibraryContentType } from '@/lib/types/library';
 export const FORMAT_ICONS: Record<LibraryContentType, LucideIcon> = {
   lecture: Video,
   notes: FileText,
-  dsa_sheet: Code2,
+  dsa_sheet: Dumbbell,
   quiz: HelpCircle,
   project: FolderGit2,
   resource: Bookmark

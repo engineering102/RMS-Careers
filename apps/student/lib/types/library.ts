@@ -44,4 +44,14 @@ export interface LibraryCatalogItem {
   programCode: string;
   /** Lecture still (YouTube only, see videoThumbnailUrl); null for other formats and other video hosts. */
   thumbnailUrl: string | null;
+  /**
+   * Position in a series (content_items.metadata.sequence), e.g. Pattern Path week * 100 + problem. Orders the
+   * items within a topic and the topics within a format; null for content without one.
+   */
+  sequence: number | null;
+  /**
+   * The section the item sits in inside its format (HTML, CSS, JavaScript ...): an admin's metadata.section, else
+   * derived from topic and title by lib/data/library-groups, else the topic. Null when there is nothing to go on.
+   */
+  group: string | null;
 }

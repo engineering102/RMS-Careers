@@ -30,10 +30,10 @@ export const LIBRARY_CATEGORIES: LibraryCategory[] = [
   },
   {
     type: 'dsa_sheet',
-    label: 'DSA Practice',
-    noun: ['sheet', 'sheets'],
-    tagline: 'Solve by pattern',
-    description: 'Pattern-based problem sheets to build interview-ready problem solving.'
+    label: 'Practice',
+    noun: ['practice set', 'practice sets'],
+    tagline: 'Solve & apply',
+    description: 'Problem sets and practice sheets to put what you learned to work.'
   },
   {
     type: 'quiz',
