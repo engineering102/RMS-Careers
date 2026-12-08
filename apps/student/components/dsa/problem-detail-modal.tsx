@@ -13,13 +13,16 @@ import {
   Lightbulb,
   Clock,
   Database,
-  Check
+  Check,
+  PlayCircle
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { recordDsaProblemSolved } from '@/lib/actions/dsa';
 import type { DSAQuestion, StudentProblemProgress } from '@/lib/types/dsa';
 import { SheetNote } from './problem-row';
+import { solutionVideoFor } from '@/lib/data/dsa-solution-videos';
+import { SolutionVideoDialog } from './solution-video-dialog';
 
 /** An example's input or output; multi-line values (code, printed patterns) keep their line breaks on their own lines. */
 function ExampleValue({ value }: { value: string }) {
@@ -82,6 +85,7 @@ export function ProblemDetailModal({
   }, [questionSlug]);
 
   if (!question) return null;
+  const solutionVideo = solutionVideoFor(question.slug);
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -251,20 +255,34 @@ export function ProblemDetailModal({
                 </div>
               </div>
 
-              {/* Practice External Link */}
-              {question.externalUrl && (
-                <div className="pt-1">
-                  <Button
-                    asChild
-                    variant="outline"
-                    size="sm"
-                    className="text-xs border-input bg-secondary/80 hover:bg-accent text-foreground gap-1.5"
-                  >
-                    <a href={question.externalUrl} target="_blank" rel="noopener noreferrer">
-                      <span>Open on LeetCode</span>
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </a>
-                  </Button>
+              {/* Practice External Link + solution video */}
+              {(question.externalUrl || solutionVideo) && (
+                <div className="flex flex-wrap gap-2 pt-1">
+                  {solutionVideo && (
+                    <SolutionVideoDialog
+                      title={question.title}
+                      video={solutionVideo}
+                      trigger={
+                        <Button variant="outline" size="sm" className="text-xs border-input bg-secondary/80 hover:bg-accent text-foreground gap-1.5">
+                          <PlayCircle className="h-3.5 w-3.5" />
+                          <span>Watch solution video</span>
+                        </Button>
+                      }
+                    />
+                  )}
+                  {question.externalUrl && (
+                    <Button
+                      asChild
+                      variant="outline"
+                      size="sm"
+                      className="text-xs border-input bg-secondary/80 hover:bg-accent text-foreground gap-1.5"
+                    >
+                      <a href={question.externalUrl} target="_blank" rel="noopener noreferrer">
+                        <span>Open on LeetCode</span>
+                        <ExternalLink className="h-3.5 w-3.5" />
+                      </a>
+                    </Button>
+                  )}
                 </div>
               )}
 
