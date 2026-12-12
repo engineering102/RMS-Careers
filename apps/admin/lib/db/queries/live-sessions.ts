@@ -11,7 +11,10 @@ import { and, asc, eq } from 'drizzle-orm';
 export interface LiveSessionInput {
   title: string;
   description: string | null;
-  meetingUrl: string;
+  meetingUrl: string | null;
+  deliveryMode: 'manual_link' | 'zoom_managed';
+  zoomHostUser: string | null;
+  attendanceThresholdPercent: number;
   joiningInstructions: string | null;
   recurrenceDays: number[];
   startTime: string;
@@ -29,6 +32,16 @@ export async function listBatchLiveSessions(batchId: string): Promise<BatchLiveS
     .from(batchLiveSessions)
     .where(eq(batchLiveSessions.batchId, batchId))
     .orderBy(asc(batchLiveSessions.sortOrder), asc(batchLiveSessions.createdAt));
+}
+
+/** One session of this batch, or null. */
+export async function getBatchLiveSession(batchId: string, sessionId: string): Promise<BatchLiveSession | null> {
+  const [row] = await db
+    .select()
+    .from(batchLiveSessions)
+    .where(and(eq(batchLiveSessions.batchId, batchId), eq(batchLiveSessions.id, sessionId)))
+    .limit(1);
+  return row ?? null;
 }
 
 export async function createLiveSession(batchId: string, input: LiveSessionInput, createdByUserId: string): Promise<string> {

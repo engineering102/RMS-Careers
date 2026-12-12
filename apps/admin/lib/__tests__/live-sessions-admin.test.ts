@@ -6,6 +6,8 @@ vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }));
 const mocks = vi.hoisted(() => ({
   requireAdmin: vi.fn(),
   getBatchById: vi.fn(),
+  getBatchLiveSession: vi.fn(),
+  getZoomClient: vi.fn(),
   createLiveSession: vi.fn(),
   updateLiveSession: vi.fn(),
   setLiveSessionPublished: vi.fn(),
@@ -14,11 +16,14 @@ const mocks = vi.hoisted(() => ({
 vi.mock('@/lib/authz', () => ({ requireAdmin: mocks.requireAdmin }));
 vi.mock('@/lib/db/queries', () => ({
   getBatchById: mocks.getBatchById,
+  getBatchLiveSession: mocks.getBatchLiveSession,
+  zoomLiveStore: {},
   createLiveSession: mocks.createLiveSession,
   updateLiveSession: mocks.updateLiveSession,
   setLiveSessionPublished: mocks.setLiveSessionPublished,
   deleteLiveSession: mocks.deleteLiveSession
 }));
+vi.mock('@/lib/zoom/client', () => ({ getZoomClient: mocks.getZoomClient, ZoomError: class extends Error {} }));
 
 import { liveSessionSchema } from '../../app/(admin)/batches/[batchId]/live-lectures/schema';
 import {
@@ -48,6 +53,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   mocks.requireAdmin.mockResolvedValue({ ok: true, userId: 'admin-1', role: 'admin' });
   mocks.getBatchById.mockResolvedValue({ id: BATCH });
+  mocks.getBatchLiveSession.mockResolvedValue({ id: SESSION, deliveryMode: 'manual_link' });
+  mocks.getZoomClient.mockReturnValue(null);
 });
 
 describe('liveSessionSchema', () => {
@@ -58,7 +65,10 @@ describe('liveSessionSchema', () => {
       expect(parsed.data).toEqual({
         title: 'DSA Live',
         description: null,
+        deliveryMode: 'manual_link',
         meetingUrl: 'https://us06web.zoom.us/j/12345678901?pwd=abc',
+        zoomHostUser: null,
+        attendanceThresholdPercent: 60,
         joiningInstructions: 'Join 5 minutes early',
         recurrenceDays: [1, 3, 5],
         startTime: '19:00',
@@ -110,6 +120,7 @@ describe('live session actions', () => {
   });
 
   it('reports a session that is not in this batch', async () => {
+    mocks.getBatchLiveSession.mockResolvedValue(null);
     mocks.updateLiveSession.mockResolvedValue(false);
     mocks.deleteLiveSession.mockResolvedValue(false);
     mocks.setLiveSessionPublished.mockResolvedValue(false);
@@ -126,5 +137,38 @@ describe('live session actions', () => {
     expect(mocks.updateLiveSession).toHaveBeenCalledWith(BATCH, SESSION, expect.any(Object));
     expect(await setLiveSessionPublishedAction(BATCH, SESSION, false)).toEqual({ success: true });
     expect(await deleteLiveSessionAction(BATCH, SESSION)).toEqual({ success: true });
+  });
+
+  it('refuses Zoom-managed sessions while Zoom is not connected, and never switches delivery type', async () => {
+    const zoom = { ...valid, meetingUrl: null, deliveryMode: 'zoom_managed' as const, zoomHostUser: 'tutor@example.com' };
+    const created = await createLiveSessionAction(BATCH, zoom);
+    expect(created.success).toBe(false);
+    if (!created.success) expect(created.error).toMatch(/Zoom is not connected/);
+    expect(mocks.createLiveSession).not.toHaveBeenCalled();
+
+    const switched = await updateLiveSessionAction(BATCH, SESSION, zoom);
+    expect(switched.success).toBe(false);
+    if (!switched.success) expect(switched.error).toMatch(/cannot be changed/);
+    expect(mocks.updateLiveSession).not.toHaveBeenCalled();
+  });
+
+  it('keeps the schedule and host of a Zoom-managed session fixed', async () => {
+    mocks.getBatchLiveSession.mockResolvedValue({
+      id: SESSION,
+      deliveryMode: 'zoom_managed',
+      zoomHostUser: 'tutor@example.com',
+      recurrenceDays: [1, 3, 5],
+      startTime: '19:00',
+      durationMinutes: 90,
+      startsOn: null,
+      endsOn: null
+    });
+    mocks.updateLiveSession.mockResolvedValue(true);
+    const zoom = { ...valid, meetingUrl: null, deliveryMode: 'zoom_managed' as const, zoomHostUser: 'tutor@example.com' };
+    expect(await updateLiveSessionAction(BATCH, SESSION, { ...zoom, attendanceThresholdPercent: 75 })).toEqual({ success: true });
+    const moved = await updateLiveSessionAction(BATCH, SESSION, { ...zoom, startTime: '20:00' });
+    expect(moved.success).toBe(false);
+    if (!moved.success) expect(moved.error).toMatch(/fixed/);
+    expect(mocks.updateLiveSession).toHaveBeenCalledTimes(1);
   });
 });

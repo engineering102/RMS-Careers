@@ -50,6 +50,13 @@
       "when": 1792735685250,
       "tag": "0006_tutor_review_attribution_live_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797060350089,
+      "tag": "0007_zoom_live_sessions",
+      "breakpoints": true
     }
   ]
 }

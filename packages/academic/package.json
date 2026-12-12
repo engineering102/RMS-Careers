@@ -46,6 +46,11 @@
       "import": "./src/live-sessions.ts",
       "default": "./src/live-sessions.ts"
     },
+    "./live-zoom": {
+      "types": "./src/live-zoom.ts",
+      "import": "./src/live-zoom.ts",
+      "default": "./src/live-zoom.ts"
+    },
     "./tutor/progress": {
       "types": "./src/tutor/progress.ts",
       "import": "./src/tutor/progress.ts",
