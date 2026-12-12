@@ -45,6 +45,7 @@ function fakeStore(due: OccurrenceContext[] = []) {
     saveClassAttendance: vi.fn(async (occurrenceId: string, rows: readonly ComputedAttendance[]) => {
       saved.push({ occurrenceId, rows });
     }),
+    saveUnmatchedParticipants: vi.fn(async () => {}),
     markOccurrence: vi.fn(async (id: string, result: unknown) => {
       marks.push({ id, result });
     })
@@ -144,7 +145,7 @@ describe('Zoom report calls', () => {
     expect(encodeMeetingUuid('/ab//c')).toBe('%252Fab%252F%252Fc');
   });
 
-  it('reads every page of participants and keeps only ids and times', async () => {
+  it('reads every page of participants and keeps only ids, email, display name and times', async () => {
     const fetchMock = vi.fn(async (url: string) => {
       if (url.startsWith('https://zoom.us/oauth/token')) return new Response(JSON.stringify({ access_token: 't', expires_in: 3600 }));
       const second = url.includes('next_page_token=p2');
@@ -162,8 +163,8 @@ describe('Zoom report calls', () => {
     const result = await client.listPastParticipants('/ab//c');
     expect(result.calls).toBe(2);
     expect(result.segments).toEqual([
-      { registrantId: 'r1', email: 'x@y.test', joinTime: '2026-12-14T13:30:00Z', leaveTime: '2026-12-14T14:00:00Z' },
-      { registrantId: 'r2', email: 'x@y.test', joinTime: '2026-12-14T13:30:00Z', leaveTime: '2026-12-14T14:00:00Z' }
+      { registrantId: 'r1', email: 'x@y.test', name: 'Someone', joinTime: '2026-12-14T13:30:00Z', leaveTime: '2026-12-14T14:00:00Z' },
+      { registrantId: 'r2', email: 'x@y.test', name: 'Someone', joinTime: '2026-12-14T13:30:00Z', leaveTime: '2026-12-14T14:00:00Z' }
     ]);
     expect(String(fetchMock.mock.calls[1][0])).toContain('/past_meetings/%252Fab%252F%252Fc/participants');
   });
