@@ -51,6 +51,11 @@
       "import": "./src/live-zoom.ts",
       "default": "./src/live-zoom.ts"
     },
+    "./live-attendance": {
+      "types": "./src/live-attendance.ts",
+      "import": "./src/live-attendance.ts",
+      "default": "./src/live-attendance.ts"
+    },
     "./tutor/progress": {
       "types": "./src/tutor/progress.ts",
       "import": "./src/tutor/progress.ts",

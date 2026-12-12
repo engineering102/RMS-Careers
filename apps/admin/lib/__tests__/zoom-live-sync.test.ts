@@ -100,6 +100,8 @@ function fakeClient(overrides: Partial<ZoomClient> = {}): ZoomClient & { calls: 
     cancelRegistrant: vi.fn(async (_m, r) => {
       calls.push(`cancel:${r.id}`);
     }),
+    listPastInstances: vi.fn(async () => []),
+    listPastParticipants: vi.fn(async () => ({ segments: [], calls: 1 })),
     ...overrides
   };
 }

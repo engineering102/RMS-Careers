@@ -1,7 +1,8 @@
 'use client';
 
 import { useState } from 'react';
-import { PlusCircle, Video, Pencil, Trash2, Eye, EyeOff, RefreshCw, CalendarX } from 'lucide-react';
+import Link from 'next/link';
+import { PlusCircle, Video, Pencil, Trash2, Eye, EyeOff, RefreshCw, CalendarX, ClipboardCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -163,12 +164,14 @@ export function LiveLecturesClient({
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string[] | undefined>>({});
   const [saving, setSaving] = useState(false);
+  const [applyToPast, setApplyToPast] = useState(false);
   const [deleteTarget, setDeleteTarget] = useState<LiveSessionRow | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [cancelTarget, setCancelTarget] = useState<LiveSessionRow | null>(null);
   const [cancelDate, setCancelDate] = useState('');
   const now = new Date(nowIso);
   const scheduleLocked = editing !== null && form.deliveryMode === 'zoom_managed';
+  const thresholdChanged = scheduleLocked && editing !== null && form.attendanceThresholdPercent.trim() !== String(editing.attendanceThresholdPercent);
 
   const openCreate = () => {
     setEditing(null);
@@ -181,6 +184,7 @@ export function LiveLecturesClient({
     setEditing(s);
     setForm(toForm(s));
     setFieldErrors({});
+    setApplyToPast(false);
     setFormOpen(true);
   };
 
@@ -203,7 +207,9 @@ export function LiveLecturesClient({
       attendanceThresholdPercent:
         form.attendanceThresholdPercent.trim() === '' ? Number.NaN : Number(form.attendanceThresholdPercent)
     };
-    const res = editing ? await updateLiveSessionAction(batchId, editing.id, input) : await createLiveSessionAction(batchId, input);
+    const res = editing
+      ? await updateLiveSessionAction(batchId, editing.id, input, { applyThresholdToPast: thresholdChanged && applyToPast })
+      : await createLiveSessionAction(batchId, input);
     setSaving(false);
     if (res.success) {
       toast.success(editing ? 'Live session updated' : 'Live session created', res.message ? { description: res.message } : undefined);
@@ -321,6 +327,13 @@ export function LiveLecturesClient({
                 <div className="flex shrink-0 flex-wrap gap-1">
                   {s.deliveryMode === 'zoom_managed' && (
                     <>
+                      <Link
+                        href={`/batches/${batchId}/live-lectures/${s.id}/attendance`}
+                        className="inline-flex h-8 items-center gap-1 rounded-md border px-3 text-xs font-medium hover:bg-accent"
+                      >
+                        <ClipboardCheck className="h-3 w-3" aria-hidden="true" />
+                        Attendance
+                      </Link>
                       <Button
                         size="sm"
                         variant="outline"
@@ -493,6 +506,19 @@ export function LiveLecturesClient({
                     />
                     <FieldError id="ls-threshold-error" errors={fieldErrors.attendanceThresholdPercent} />
                   </div>
+                  {thresholdChanged && (
+                    <label className="col-span-2 flex items-start gap-2 text-xs text-muted-foreground">
+                      <input
+                        type="checkbox"
+                        className="mt-0.5"
+                        checked={applyToPast}
+                        onChange={(e) => setApplyToPast(e.target.checked)}
+                      />
+                      <span>
+                        Also apply to past classes. Without this, only classes from now on use the new %. Manual changes are kept either way.
+                      </span>
+                    </label>
+                  )}
                 </div>
               )}
 

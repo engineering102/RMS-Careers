@@ -1,0 +1,154 @@
+/**
+ * Attendance rules for Zoom-managed live sessions (docs/plans/live-attendance-plan.md §6). Pure: no database, no
+ * network, no clock of its own, so every rule is unit-tested.
+ *
+ * - Minutes: the student's join→leave segments for one class, clipped to the scheduled class time (time before the
+ *   start or after the end does not count), overlaps merged (two devices or a reconnect are not counted twice).
+ * - Present: minutes ≥ threshold % of the scheduled duration; otherwise absent.
+ * - Excused / manual: set by a person with a reason, never changed by a recalculation.
+ * - Attendance % = present ÷ (classes held while enrolled − excused).
+ */
+
+import { istDateOf, istInstant } from './live-sessions';
+
+export type AttendanceStatus = 'present' | 'absent' | 'excused';
+export type AttendanceSource = 'zoom' | 'csv' | 'manual';
+
+export interface Segment {
+  joinTime: Date;
+  leaveTime: Date;
+}
+
+/** Whole minutes a student attended one class, clipped to its scheduled time and with overlaps merged. */
+export function attendedMinutes(segments: readonly Segment[], classStart: Date, durationMinutes: number): number {
+  const start = classStart.getTime();
+  const end = start + durationMinutes * 60_000;
+  const clipped = segments
+    .map((s) => [Math.max(s.joinTime.getTime(), start), Math.min(s.leaveTime.getTime(), end)] as const)
+    .filter(([a, b]) => b > a)
+    .sort((x, y) => x[0] - y[0]);
+  let total = 0;
+  let current: [number, number] | null = null;
+  for (const [a, b] of clipped) {
+    if (current && a <= current[1]) current[1] = Math.max(current[1], b);
+    else {
+      if (current) total += current[1] - current[0];
+      current = [a, b];
+    }
+  }
+  if (current) total += current[1] - current[0];
+  return Math.min(durationMinutes, Math.round(total / 60_000));
+}
+
+/** Present when the student stayed at least `thresholdPercent` of the scheduled duration. */
+export function statusFromMinutes(minutes: number, durationMinutes: number, thresholdPercent: number): 'present' | 'absent' {
+  return minutes * 100 >= thresholdPercent * durationMinutes ? 'present' : 'absent';
+}
+
+/** Scheduled start of a class on an IST date. */
+export function classStartOf(classDate: string, startTime: string): Date {
+  return istInstant(classDate, startTime);
+}
+
+/** The held Zoom instances that belong to a class date: those that started on that IST date. */
+export function instancesForDate<T extends { startTime: string }>(instances: readonly T[], classDate: string): T[] {
+  return instances.filter((i) => istDateOf(new Date(i.startTime)) === classDate);
+}
+
+export interface TicketAtClass {
+  studentId: number;
+  batchId: string;
+  zoomRegistrantId: string;
+  status: 'active' | 'cancelled';
+  createdAt: Date;
+  cancelledAt: Date | null;
+}
+
+/**
+ * Students who count for a class: they held a ticket for its series while the class ran (registered before it ended,
+ * not cancelled before it started). A student who joined the batch later is "not enrolled yet", never absent.
+ */
+export function ticketsForClass(tickets: readonly TicketAtClass[], classStart: Date, classEnd: Date): TicketAtClass[] {
+  return tickets.filter(
+    (t) => t.createdAt < classEnd && (t.status === 'active' || (t.cancelledAt !== null && t.cancelledAt > classStart))
+  );
+}
+
+export interface ParticipantSegment {
+  registrantId: string | null;
+  email: string | null;
+  joinTime: string;
+  leaveTime: string;
+}
+
+export interface ComputedAttendance {
+  studentId: number;
+  batchId: string;
+  minutesAttended: number;
+  firstJoinAt: Date | null;
+  lastLeaveAt: Date | null;
+  status: 'present' | 'absent';
+}
+
+/**
+ * One row per counted student for one class, from the Zoom participant segments matched on registrant id. Also
+ * reports how many people attended without a ticket of ours (the host, identified by email, is not counted).
+ */
+export function computeClassAttendance(input: {
+  tickets: readonly TicketAtClass[];
+  segments: readonly ParticipantSegment[];
+  classStart: Date;
+  durationMinutes: number;
+  thresholdPercent: number;
+  hostEmail: string | null;
+}): { rows: ComputedAttendance[]; unmatchedParticipants: number } {
+  const { classStart, durationMinutes, thresholdPercent } = input;
+  const classEnd = new Date(classStart.getTime() + durationMinutes * 60_000);
+  const counted = ticketsForClass(input.tickets, classStart, classEnd);
+  const knownRegistrants = new Set(input.tickets.map((t) => t.zoomRegistrantId));
+  const byRegistrant = new Map<string, Segment[]>();
+  const unmatched = new Set<string>();
+  const host = input.hostEmail?.trim().toLowerCase() || null;
+
+  for (const s of input.segments) {
+    const segment = { joinTime: new Date(s.joinTime), leaveTime: new Date(s.leaveTime) };
+    if (Number.isNaN(segment.joinTime.getTime()) || Number.isNaN(segment.leaveTime.getTime())) continue;
+    if (s.registrantId && knownRegistrants.has(s.registrantId)) {
+      const list = byRegistrant.get(s.registrantId) ?? [];
+      list.push(segment);
+      byRegistrant.set(s.registrantId, list);
+    } else if (!(host && s.email?.trim().toLowerCase() === host)) {
+      unmatched.add(s.registrantId ?? s.email?.toLowerCase() ?? `${s.joinTime}|${s.leaveTime}`);
+    }
+  }
+
+  const rows = counted.map((t) => {
+    const segments = byRegistrant.get(t.zoomRegistrantId) ?? [];
+    const minutesAttended = attendedMinutes(segments, classStart, durationMinutes);
+    const joins = segments.map((s) => s.joinTime.getTime());
+    const leaves = segments.map((s) => s.leaveTime.getTime());
+    return {
+      studentId: t.studentId,
+      batchId: t.batchId,
+      minutesAttended,
+      firstJoinAt: joins.length ? new Date(Math.min(...joins)) : null,
+      lastLeaveAt: leaves.length ? new Date(Math.max(...leaves)) : null,
+      status: statusFromMinutes(minutesAttended, durationMinutes, thresholdPercent)
+    };
+  });
+  return { rows, unmatchedParticipants: unmatched.size };
+}
+
+/** Attendance % for one student, or null when no class counts yet. */
+export function attendancePercent(statuses: readonly AttendanceStatus[]): number | null {
+  const excused = statuses.filter((s) => s === 'excused').length;
+  const counted = statuses.length - excused;
+  if (counted <= 0) return null;
+  return Math.round((statuses.filter((s) => s === 'present').length * 100) / counted);
+}
+
+/** An override must say why (plan §6): 3–500 characters after trimming. */
+export function validateOverrideReason(reason: string): string | null {
+  const trimmed = reason.trim();
+  return trimmed.length >= 3 && trimmed.length <= 500 ? trimmed : null;
+}

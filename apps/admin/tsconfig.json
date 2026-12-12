@@ -32,6 +32,7 @@
       "@rms/academic/review-rules": ["../../packages/academic/src/review-rules"],
       "@rms/academic/notifications": ["../../packages/academic/src/notifications"],
       "@rms/academic/live-sessions": ["../../packages/academic/src/live-sessions"],
+      "@rms/academic/live-attendance": ["../../packages/academic/src/live-attendance"],
       "@rms/academic/live-zoom": ["../../packages/academic/src/live-zoom"]
     },
     "plugins": [
