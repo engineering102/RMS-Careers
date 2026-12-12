@@ -1,10 +1,12 @@
 import type { CalendarView, LectureOccurrence } from '@/lib/live/calendar';
 
 /**
- * Why a session has no Join link: the batch is completed ('read_only'), the schedule is over ('ended') or the stored
- * link failed re-validation ('unavailable'). The meeting URL is only sent to the browser when it is joinable.
+ * Why a session has no Join link: the batch is completed ('read_only'), the schedule is over ('ended'), the stored
+ * link failed re-validation ('unavailable'), or, for a Zoom-managed session, the student has no Zoom registration yet
+ * ('not_registered'). The meeting URL is only sent to the browser when it is joinable; a Zoom-managed session's
+ * joinUrl is the RMS join route, never the personal Zoom link.
  */
-export type LectureLinkState = 'available' | 'unavailable' | 'ended' | 'read_only';
+export type LectureLinkState = 'available' | 'unavailable' | 'ended' | 'read_only' | 'not_registered';
 
 export interface CalendarLecture {
   id: string;
@@ -22,6 +24,8 @@ export interface CalendarLecture {
 export interface CalendarEvent extends LectureOccurrence {
   /** True once the occurrence is over (relative to the page's `now`). */
   ended: boolean;
+  /** An admin cancelled this class (Zoom-managed sessions only). */
+  cancelled: boolean;
 }
 
 export interface LiveCalendarData {

@@ -26,7 +26,7 @@ export function LectureDetailsDialog({ event, lecture, onOpenChange }: LectureDe
 
 function DetailsBody({ event, lecture }: { event: CalendarEvent; lecture: CalendarLecture }) {
   const tone = eventTone(lecture.tone);
-  const canJoin = lecture.linkState === 'available' && lecture.joinUrl && !event.ended;
+  const canJoin = lecture.linkState === 'available' && lecture.joinUrl && !event.ended && !event.cancelled;
 
   return (
     <>
@@ -69,6 +69,8 @@ function DetailsBody({ event, lecture }: { event: CalendarEvent; lecture: Calend
             target="_blank"
             rel="noopener noreferrer"
             aria-label={`Join ${lecture.title} on Zoom (opens in new tab)`}
+            // A Zoom-managed session links to the RMS join route, which forwards to the student's own Zoom link.
+            referrerPolicy="no-referrer"
             className="inline-flex min-h-[44px] w-full items-center justify-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
           >
             <Video className="h-4 w-4" aria-hidden="true" />
@@ -85,6 +87,8 @@ function DetailsBody({ event, lecture }: { event: CalendarEvent; lecture: Calend
 
 function unavailableMessage(lecture: CalendarLecture, event: CalendarEvent): string {
   if (lecture.linkState === 'read_only') return 'This batch is completed, so the meeting link is no longer shown.';
+  if (event.cancelled) return 'This class was cancelled.';
   if (lecture.linkState === 'ended' || event.ended) return 'This lecture has ended.';
+  if (lecture.linkState === 'not_registered') return 'You’re not registered for this class yet. Try again in a few minutes.';
   return 'Meeting link unavailable. Contact your coordinator.';
 }

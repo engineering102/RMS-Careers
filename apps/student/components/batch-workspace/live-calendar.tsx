@@ -115,7 +115,7 @@ function istMinutesOfDay(instant: Date): number {
 }
 
 function eventLabel(lecture: CalendarLecture, event: CalendarEvent): string {
-  const state = event.ended ? ', ended' : '';
+  const state = event.cancelled ? ', cancelled' : event.ended ? ', ended' : '';
   return `${lecture.title}, ${formatShortDate(event.date)}, ${formatTimeRange(event.startMinutes, event.endMinutes)} IST${state}`;
 }
 
@@ -224,7 +224,7 @@ function TimeGrid({
                     className={cn(
                       'absolute overflow-hidden rounded-md border-l-[3px] px-2 py-1 text-left text-foreground shadow-sm transition-colors focus-visible:z-20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       tone.block,
-                      event.ended && 'opacity-55'
+                      (event.ended || event.cancelled) && 'opacity-55', event.cancelled && 'line-through'
                     )}
                     style={{
                       top,
@@ -328,7 +328,7 @@ function MonthGrid({
                       aria-label={eventLabel(lecture, event)}
                       className={cn(
                         'flex w-full items-center gap-1.5 rounded px-1.5 py-0.5 text-left text-xs transition-colors hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                        event.ended && 'opacity-55'
+                        (event.ended || event.cancelled) && 'opacity-55', event.cancelled && 'line-through'
                       )}
                     >
                       <span className={cn('h-2 w-2 shrink-0 rounded-full', tone.dot)} aria-hidden="true" />
@@ -390,14 +390,14 @@ function Agenda({ days, today, eventsByDay, lectureById, onSelect, emptyLabel }:
                     className={cn(
                       'flex min-h-[44px] w-full items-center gap-3 rounded-lg border-l-[3px] px-3 py-2.5 text-left transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                       tone.block,
-                      event.ended && 'opacity-55'
+                      (event.ended || event.cancelled) && 'opacity-55', event.cancelled && 'line-through'
                     )}
                   >
                     <span className="w-16 shrink-0 text-xs tabular-nums text-muted-foreground">{formatMinutes(event.startMinutes)}</span>
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold text-foreground">{lecture.title}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {formatTimeRange(event.startMinutes, event.endMinutes)} IST{event.ended ? ' · Ended' : ''}
+                        {formatTimeRange(event.startMinutes, event.endMinutes)} IST{event.cancelled ? ' · Cancelled' : event.ended ? ' · Ended' : ''}
                       </span>
                     </span>
                   </button>

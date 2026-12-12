@@ -3,7 +3,8 @@
 Status: **Approved in principle** (drafted 2026-12-04, owner decisions recorded 2026-12-12, §11). **Phase 0 passed on
 2026-12-12** ([evidence](live-attendance-phase0-evidence.md)), so migration 0007 is approved (D-7). **Phase 1 is built**
 (migration 0007, Zoom-managed sessions in admin, registration sync, scheduled job); it stays off until the Zoom secrets
-are set. Phases 2–4 (student join route, attendance fetch, reports) are not built. Only D-1 (licence count) is open.
+are set. **Phase 2 is built** (`/live/join/<session id>` on the student portal, Join button, registered/cancelled
+states). Phases 3–4 (attendance fetch, tutor/admin views, reports) are not built. Only D-1 (licence count) is open.
 
 ## 1. Summary
 

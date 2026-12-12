@@ -18,6 +18,7 @@ const session = (overrides: Partial<StudentLiveSession> = {}): StudentLiveSessio
   title: 'DSA Live Problem Solving',
   description: 'Patterns walkthrough',
   meetingUrl: 'https://us06web.zoom.us/j/12345678901?pwd=abc',
+  deliveryMode: 'manual_link',
   joiningInstructions: 'Join 5 minutes early.\nKeep your camera on.',
   recurrenceDays: [1, 3, 5],
   startTime: '19:00',
