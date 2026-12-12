@@ -15,7 +15,7 @@ import {
   listAttendanceForExport
 } from '../db/queries/zoom-attendance';
 import { syncZoomSession } from '../zoom/live-sync';
-import { runAttendanceSync, syncClassAttendance } from '../zoom/attendance-sync';
+import { importClassAttendanceCsv, runAttendanceSync, syncClassAttendance } from '../zoom/attendance-sync';
 import type { ZoomClient, ZoomParticipantSegment } from '../zoom/client';
 
 describe('Live attendance on the test database', { timeout: 90000 }, () => {
@@ -184,4 +184,25 @@ describe('Live attendance on the test database', { timeout: 90000 }, () => {
     const everything = JSON.stringify({ classes, summary, detail, exported });
     expect(everything).not.toMatch(/zoom\.us|zr-|uuid-|8\d{6}01/);
   });
+
+  it('imports a Zoom CSV for a class the API had no data for (matched by registered email)', async () => {
+    const missed = await occurrenceOn('2026-12-14');
+    expect(missed.status).toBe('no_data');
+    const ctx = await zoomAttendanceStore.getOccurrenceContext(missed.id);
+    const outcome = await importClassAttendanceCsv(
+      ctx!,
+      [
+        { email: email(3), joinTime: '2026-12-14T13:30:00Z', leaveTime: '2026-12-14T14:20:00Z' }, // 50 min
+        { email: email(1), joinTime: '2026-12-14T13:30:00Z', leaveTime: '2026-12-14T13:40:00Z' }, // 10 min
+        { email: 'someone-else@example.test', joinTime: '2026-12-14T13:30:00Z', leaveTime: '2026-12-14T14:30:00Z' },
+        { email: 'host@example.test', joinTime: '2026-12-14T13:20:00Z', leaveTime: '2026-12-14T14:35:00Z' }
+      ],
+      { store: zoomAttendanceStore, now: new Date('2026-12-16T09:00:00Z') }
+    );
+    expect(outcome).toEqual({ ok: true, students: 3, joined: 2, unmatched: 1 });
+    expect(await occurrenceOn('2026-12-14')).toMatchObject({ status: 'held', thresholdPercent: 60, syncError: null }); // never held before, so the session's %
+    expect(await rowOf(missed.id, studentIds[2])).toMatchObject({ minutesAttended: 50, status: 'present', source: 'csv' });
+    expect(await rowOf(missed.id, studentIds[0])).toMatchObject({ minutesAttended: 10, status: 'absent', source: 'csv' });
+  });
 });
+

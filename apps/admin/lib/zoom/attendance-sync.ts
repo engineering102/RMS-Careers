@@ -139,3 +139,65 @@ export async function runAttendanceSync(deps: AttendanceDeps, sessionId?: string
   }
   return summary;
 }
+
+// ---------------------------------------------------------------------------------------------------------------
+// CSV import fallback (plan §6): the same rules, from Zoom's participant export instead of the API
+// ---------------------------------------------------------------------------------------------------------------
+
+export interface CsvImportParticipant {
+  email: string | null;
+  joinTime: string;
+  leaveTime: string;
+}
+
+export type CsvImportOutcome =
+  | {
+      ok: true;
+      /** Students counted for the class (held a registration while it ran). */
+      students: number;
+      /** Of those, students who joined at all. */
+      joined: number;
+      /** People in the file who matched no registration (the host excluded). */
+      unmatched: number;
+    }
+  | { ok: false; code: 'cancelled' | 'not_ended' | 'outside_class_time' };
+
+/**
+ * Stores attendance for one class from a Zoom participant CSV. Rows are matched to tickets by the registered email
+ * (the export has no registrant ids). Saved with source 'csv'; manual overrides are kept, as with a Zoom fetch.
+ */
+export async function importClassAttendanceCsv(
+  ctx: OccurrenceContext,
+  participants: readonly CsvImportParticipant[],
+  deps: { store: ZoomAttendanceStore; now: Date }
+): Promise<CsvImportOutcome> {
+  if (ctx.status === 'cancelled') return { ok: false, code: 'cancelled' };
+  const { start, end } = classWindow(ctx);
+  if (end.getTime() > deps.now.getTime()) return { ok: false, code: 'not_ended' };
+  // A file for another date would mark everyone absent; refuse it instead.
+  const overlaps = participants.some((p) => new Date(p.joinTime) < end && new Date(p.leaveTime) > start);
+  if (!overlaps) return { ok: false, code: 'outside_class_time' };
+
+  const [tickets, emails] = await Promise.all([
+    deps.store.listSeriesTickets(ctx.seriesId),
+    deps.store.listSeriesTicketEmails(ctx.seriesId)
+  ]);
+  const registrantByEmail = new Map(emails.map((e) => [e.email, e.zoomRegistrantId]));
+  const thresholdPercent = ctx.occurrenceThreshold ?? ctx.sessionThreshold;
+  const { rows, unmatchedParticipants } = computeClassAttendance({
+    tickets,
+    segments: participants.map((p) => ({
+      registrantId: (p.email && registrantByEmail.get(p.email)) || null,
+      email: p.email,
+      joinTime: p.joinTime,
+      leaveTime: p.leaveTime
+    })),
+    classStart: start,
+    durationMinutes: ctx.durationMinutes,
+    thresholdPercent,
+    hostEmail: ctx.zoomHostUser
+  });
+  await deps.store.saveClassAttendance(ctx.id, rows, 'csv');
+  await deps.store.markOccurrence(ctx.id, { status: 'held', thresholdPercent, syncError: null });
+  return { ok: true, students: rows.length, joined: rows.filter((r) => r.minutesAttended > 0).length, unmatched: unmatchedParticipants };
+}

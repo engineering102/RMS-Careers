@@ -1,4 +1,5 @@
-import { Video, ExternalLink } from 'lucide-react';
+import Link from 'next/link';
+import { Video, ExternalLink, ClipboardCheck } from 'lucide-react';
 import { db } from '@rms/db';
 import { describeSchedule, formatIstDateTime, hasEnded, nextOccurrence } from '@rms/academic/live-sessions';
 import { getBatchLiveSessions } from '@rms/academic/tutor/live';
@@ -33,12 +34,30 @@ export default async function BatchLivePage({ params }: { params: Promise<{ batc
                   <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">Not visible to students</span>
                 ) : null}
                 {ended ? <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">Ended</span> : null}
+                {s.deliveryMode === 'zoom_managed' ? (
+                  <span className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground">Zoom with attendance</span>
+                ) : null}
               </div>
               <p className="text-sm text-muted-foreground">{describeSchedule(s)}</p>
               {next ? <p className="text-sm">Next: {formatIstDateTime(next.start)}</p> : null}
               {s.description ? <p className="whitespace-pre-wrap text-sm text-muted-foreground">{s.description}</p> : null}
               {s.joiningInstructions ? <p className="whitespace-pre-wrap text-sm text-muted-foreground">{s.joiningInstructions}</p> : null}
-              {!ended ? (
+              {s.deliveryMode === 'zoom_managed' ? (
+                <>
+                  <p className="text-sm text-muted-foreground">
+                    The host{s.zoomHostUser ? ` (${s.zoomHostUser})` : ''} starts each class from the Zoom app. Students join with
+                    their own registered link from the student portal, which is how attendance is recorded. Present means at least{' '}
+                    {s.attendanceThresholdPercent}% of the class.
+                  </p>
+                  <Link
+                    href={`/batches/${batchId}/live/${s.id}/attendance`}
+                    className="inline-flex min-h-[44px] items-center gap-2 rounded-md border border-border px-4 text-sm font-semibold hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
+                    <ClipboardCheck className="h-4 w-4" aria-hidden="true" />
+                    Attendance
+                  </Link>
+                </>
+              ) : !ended && s.meetingUrl ? (
                 <a
                   href={s.meetingUrl}
                   target="_blank"

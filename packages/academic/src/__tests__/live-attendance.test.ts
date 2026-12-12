@@ -2,6 +2,10 @@ import { describe, it, expect } from 'vitest';
 import {
   attendedMinutes,
   attendancePercent,
+  classHasEnded,
+  classStateLabel,
+  formatClassDate,
+  formatIstClock,
   classStartOf,
   computeClassAttendance,
   instancesForDate,
@@ -115,5 +119,22 @@ describe('attendancePercent and override reasons', () => {
     expect(validateOverrideReason('  network failure ')).toBe('network failure');
     expect(validateOverrideReason('ok')).toBeNull();
     expect(validateOverrideReason('x'.repeat(501))).toBeNull();
+  });
+});
+
+describe('display helpers', () => {
+  it('formats IST class dates and clock times independently of the server zone', () => {
+    expect(formatClassDate('2026-12-14')).toBe('Mon, 14 Dec 2026');
+    expect(formatIstClock(new Date('2026-12-14T13:32:00Z'))).toBe('19:02');
+    expect(formatIstClock(null)).toBe('–');
+  });
+
+  it('knows when a class has ended and labels its state', () => {
+    expect(classHasEnded('2026-12-14', '19:00', 60, new Date('2026-12-14T14:29:00Z'))).toBe(false);
+    expect(classHasEnded('2026-12-14', '19:00', 60, new Date('2026-12-14T14:30:00Z'))).toBe(true);
+    expect(classStateLabel('held', true)).toBe('Held');
+    expect(classStateLabel('no_data', true)).toBe('Not held on Zoom');
+    expect(classStateLabel('scheduled', true)).toBe('Waiting for Zoom');
+    expect(classStateLabel('scheduled', false)).toBe('Upcoming');
   });
 });

@@ -68,6 +68,16 @@ export const zoomAttendanceStore = {
     return rows.map((r) => ({ ...r, status: r.status === 'cancelled' ? 'cancelled' : 'active' }));
   },
 
+  /** Registrant id per registered email (lower-cased), for matching a Zoom CSV export, which has no registrant ids. */
+  async listSeriesTicketEmails(seriesId: string): Promise<Array<{ zoomRegistrantId: string; email: string }>> {
+    const rows = await db
+      .select({ zoomRegistrantId: liveSessionRegistrants.zoomRegistrantId, email: students.email })
+      .from(liveSessionRegistrants)
+      .innerJoin(students, eq(students.id, liveSessionRegistrants.studentId))
+      .where(eq(liveSessionRegistrants.seriesId, seriesId));
+    return rows.map((r) => ({ zoomRegistrantId: r.zoomRegistrantId, email: r.email.trim().toLowerCase() }));
+  },
+
   /**
    * Writes the computed rows. A row a person overrode keeps its status, source and reason; only the measured minutes
    * and times are refreshed.

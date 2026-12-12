@@ -12,7 +12,8 @@ import {
 } from '@/lib/db/queries';
 import { attendanceCsv } from '@/lib/live/attendance-csv';
 import { getZoomClient } from '@/lib/zoom/client';
-import { syncClassAttendance } from '@/lib/zoom/attendance-sync';
+import { importClassAttendanceCsv, syncClassAttendance } from '@/lib/zoom/attendance-sync';
+import { parseZoomParticipantsCsv } from '@/lib/live/zoom-participants-csv';
 import { zoomMessage } from '@/lib/zoom/messages';
 
 type Result<T = undefined> = { success: true; message?: string; data?: T } | { success: false; error: string };
@@ -101,5 +102,55 @@ export async function exportAttendanceCsvAction(
     return { success: true, data: { csvContent: attendanceCsv(rows), filename: `attendance-${slug}.csv`, rowCount: rows.length } };
   } catch {
     return { success: false, error: 'Exporting attendance failed.' };
+  }
+}
+
+/** Largest CSV accepted (characters); a 1,000-person class export is well under 200 KB. */
+const MAX_CSV_CHARS = 2_000_000;
+
+const CSV_ERRORS: Record<string, string> = {
+  empty: 'The file is empty.',
+  no_participant_table: 'This does not look like a Zoom participant export: no columns for email, join time and leave time.',
+  no_valid_rows: 'No row in the file has a join and leave time that could be read.',
+  too_many_rows: 'The file has too many rows for one class.',
+  cancelled: 'This class was cancelled, so attendance cannot be imported.',
+  not_ended: 'This class has not ended yet.',
+  outside_class_time: 'Nobody in this file was in the class at its scheduled time. Check the file is the export for this class date.'
+};
+
+/**
+ * CSV import fallback: attendance for one class from Zoom's participant export, when the automatic fetch fails.
+ * Replaces Zoom- or CSV-recorded rows for the class; manual overrides are kept.
+ */
+export async function importAttendanceCsvAction(
+  batchId: string,
+  sessionId: string,
+  occurrenceId: string,
+  csvText: string
+): Promise<Result> {
+  const authz = await requireAdmin();
+  if (!authz.ok) return { success: false, error: authz.error };
+  if (typeof csvText !== 'string' || csvText.length > MAX_CSV_CHARS) return { success: false, error: 'The file is too large.' };
+  try {
+    if (!(await zoomSession(batchId, sessionId)) || !uuid.safeParse(occurrenceId).success) {
+      return { success: false, error: 'Class not found.' };
+    }
+    const ctx = await zoomAttendanceStore.getOccurrenceContext(occurrenceId);
+    if (!ctx || ctx.liveSessionId !== sessionId || ctx.batchId !== batchId) return { success: false, error: 'Class not found.' };
+    const parsed = parseZoomParticipantsCsv(csvText);
+    if (!parsed.ok) return { success: false, error: CSV_ERRORS[parsed.error] };
+    const outcome = await importClassAttendanceCsv(ctx, parsed.participants, { store: zoomAttendanceStore, now: new Date() });
+    if (!outcome.ok) return { success: false, error: CSV_ERRORS[outcome.code] };
+    revalidate(batchId, sessionId);
+    const notes = [
+      outcome.unmatched > 0 ? `${outcome.unmatched} ${outcome.unmatched === 1 ? 'person' : 'people'} in the file matched no registered student` : null,
+      parsed.skippedRows > 0 ? `${parsed.skippedRows} ${parsed.skippedRows === 1 ? 'row was' : 'rows were'} skipped (no readable times)` : null
+    ].filter(Boolean);
+    return {
+      success: true,
+      message: `Imported: ${outcome.joined} of ${outcome.students} students joined.${notes.length ? ` ${notes.join('; ')}.` : ''}`
+    };
+  } catch {
+    return { success: false, error: 'Importing the file failed.' };
   }
 }

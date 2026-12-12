@@ -11,6 +11,12 @@ import { tutorScope, type AcademicScope } from '../scope';
 import { decodeQueueCursor, encodeQueueCursor, getReviewQueue, getReviewQueueCounts, getReviewSubmission } from '../tutor/review-queue';
 import { getTutorOverviewMetrics } from '../tutor/overview';
 import { getBatchLiveSessions, getPublishedLiveSessions } from '../tutor/live';
+import {
+  getTutorAttendanceSession,
+  getTutorClassAttendance,
+  getTutorSessionAttendance,
+  overrideTutorAttendance
+} from '../tutor/attendance';
 import { getBatchRoster, getRosterStudent } from '../tutor/roster';
 import { getQuizParticipation } from '../tutor/assessments';
 import { getBatchProgress, loadBatchCurriculum, loadCompletionSources } from '../tutor/progress';
@@ -99,6 +105,14 @@ describe('batch queries refuse batches outside the scope without touching the da
     ['roster student', () => getRosterStudent(untouchable, scope, B, 1), null],
     ['quiz participation', () => getQuizParticipation(untouchable, scope, B, SUB), null],
     ['live sessions', () => getBatchLiveSessions(untouchable, scope, B), []],
+    ['live attendance session', () => getTutorAttendanceSession(untouchable, scope, B, SUB), null],
+    ['live attendance per session', () => getTutorSessionAttendance(untouchable, scope, B, SUB, '2026-12-31'), { classes: [], students: [] }],
+    ['live attendance per class', () => getTutorClassAttendance(untouchable, scope, B, SUB, SUB), null],
+    [
+      'live attendance override',
+      () => overrideTutorAttendance(untouchable, scope, { batchId: B, sessionId: SUB, occurrenceId: SUB, studentId: 1, status: 'excused', reason: 'Network failure', userId: 'u' }),
+      { ok: false, code: 'not_found' }
+    ],
     ['curriculum', () => loadBatchCurriculum(untouchable, scope, B), []],
     ['queue with a foreign batch filter', () => getReviewQueue(untouchable, scope, { batchId: B }), { rows: [], nextCursor: null }]
   ])('%s', async (_label, run, expected) => {
@@ -146,5 +160,41 @@ describe('tutor module boundaries', () => {
     // T-19: student contact/profile fields and assessment internals stay out of tutor queries.
     expect(source).not.toMatch(/students\.(phone|githubUrl|linkedinUrl|portfolioUrl|targetCompanies|primaryLanguage)\b/);
     expect(source).not.toMatch(/quizAttempts\.responses|correctOptionIds|quizQuestions/);
+  });
+});
+
+describe('tutor live attendance within the scope', () => {
+  const scope = tutorScope([A]);
+
+  it('refuses malformed ids and a missing reason without touching the database', async () => {
+    await expect(getTutorClassAttendance(untouchable, scope, A, 'x', SUB)).resolves.toBeNull();
+    await expect(
+      overrideTutorAttendance(untouchable, scope, { batchId: A, sessionId: SUB, occurrenceId: SUB, studentId: 1, status: 'present', reason: ' a ', userId: 'u' })
+    ).resolves.toEqual({ ok: false, code: 'invalid_reason' });
+  });
+
+  it('reads only Zoom-managed sessions of the named batch', async () => {
+    const { client, statements } = capturingClient();
+    await getTutorAttendanceSession(client, scope, A, SUB);
+    expect(statements).toHaveLength(1);
+    expect(statements[0].sql).toContain('"batch_live_sessions"."batch_id" = $');
+    expect(statements[0].sql).toContain('"batch_live_sessions"."delivery_mode" = $');
+    expect(statements[0].params).toEqual(expect.arrayContaining([A, SUB, 'zoom_managed']));
+  });
+
+  it('an override is limited to the class of the batch (not found when the class is not there)', async () => {
+    const { client, statements } = capturingClient();
+    const result = await overrideTutorAttendance(client, scope, {
+      batchId: A,
+      sessionId: SUB,
+      occurrenceId: SUB,
+      studentId: 7,
+      status: 'excused',
+      reason: 'Network failure',
+      userId: 'u'
+    });
+    expect(result).toEqual({ ok: false, code: 'not_found' });
+    expect(statements).toHaveLength(1); // the class lookup only; no update ran
+    expect(statements[0].params).toEqual(expect.arrayContaining([A, SUB, 'zoom_managed']));
   });
 });
