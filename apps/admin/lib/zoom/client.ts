@@ -47,6 +47,23 @@ export interface ZoomRegistrant {
   joinUrl: string;
 }
 
+/** One held class of a recurring meeting (GET /past_meetings/{id}/instances). */
+export interface ZoomPastInstance {
+  uuid: string;
+  startTime: string;
+}
+
+/**
+ * One join→leave segment from the past-meeting participant report. Only what attendance needs is kept: no names,
+ * IP addresses, devices or locations. The host and walk-ins have no registrant id.
+ */
+export interface ZoomParticipantSegment {
+  registrantId: string | null;
+  email: string | null;
+  joinTime: string;
+  leaveTime: string;
+}
+
 export interface ZoomClient {
   getUser(userIdOrEmail: string): Promise<ZoomUser>;
   createRecurringMeeting(host: string, spec: ZoomRecurringMeetingSpec): Promise<ZoomMeeting>;
@@ -54,7 +71,17 @@ export interface ZoomClient {
   deleteOccurrence(meetingId: string, occurrenceId: string): Promise<void>;
   addRegistrant(meetingId: string, person: { email: string; first_name: string; last_name: string }): Promise<ZoomRegistrant>;
   cancelRegistrant(meetingId: string, registrant: { id: string; email: string }): Promise<void>;
+  listPastInstances(meetingId: string): Promise<ZoomPastInstance[]>;
+  /** Every page of one held class's participants; one API call per page. */
+  listPastParticipants(instanceUuid: string): Promise<{ segments: ZoomParticipantSegment[]; calls: number }>;
 }
+
+/** Zoom requires a UUID that starts with "/" or contains "//" to be URL-encoded twice. */
+export function encodeMeetingUuid(uuid: string): string {
+  return uuid.startsWith('/') || uuid.includes('//') ? encodeURIComponent(encodeURIComponent(uuid)) : encodeURIComponent(uuid);
+}
+
+const MAX_PARTICIPANT_PAGES = 20;
 
 export interface ZoomCredentials {
   accountId: string;
@@ -160,6 +187,31 @@ export function createZoomClient(credentials: ZoomCredentials, fetchImpl: FetchL
     },
     async cancelRegistrant(meetingId, registrant) {
       await call('PUT', `/meetings/${enc(meetingId)}/registrants/status`, { action: 'cancel', registrants: [registrant] });
+    },
+    async listPastInstances(meetingId) {
+      const r = await call<{ meetings?: Array<{ uuid?: string; start_time?: string }> }>('GET', `/past_meetings/${enc(meetingId)}/instances`);
+      return (r.meetings ?? [])
+        .filter((m): m is { uuid: string; start_time: string } => Boolean(m.uuid && m.start_time))
+        .map((m) => ({ uuid: m.uuid, startTime: m.start_time }));
+    },
+    async listPastParticipants(instanceUuid) {
+      const segments: ZoomParticipantSegment[] = [];
+      let pageToken = '';
+      let calls = 0;
+      do {
+        const query = `page_size=300${pageToken ? `&next_page_token=${enc(pageToken)}` : ''}`;
+        const r = await call<{
+          participants?: Array<{ registrant_id?: string; user_email?: string; join_time?: string; leave_time?: string }>;
+          next_page_token?: string;
+        }>('GET', `/past_meetings/${encodeMeetingUuid(instanceUuid)}/participants?${query}`);
+        calls++;
+        for (const p of r.participants ?? []) {
+          if (!p.join_time || !p.leave_time) continue;
+          segments.push({ registrantId: p.registrant_id || null, email: p.user_email || null, joinTime: p.join_time, leaveTime: p.leave_time });
+        }
+        pageToken = r.next_page_token ?? '';
+      } while (pageToken && calls < MAX_PARTICIPANT_PAGES);
+      return { segments, calls };
     }
   };
 }

@@ -10,11 +10,13 @@ import {
   updateLiveSession,
   setLiveSessionPublished,
   deleteLiveSession,
+  reapplyThreshold,
   zoomLiveStore
 } from '@/lib/db/queries';
 import { getZoomClient } from '@/lib/zoom/client';
 import { cancelZoomClassDate, checkZoomHost, deleteZoomSessionMeetings, syncZoomSession, type SyncOutcome } from '@/lib/zoom/live-sync';
 import { liveSessionSchema, type LiveSessionFormInput } from './schema';
+import { zoomMessage } from '@/lib/zoom/messages';
 
 type ActionResult =
   | { success: true; message?: string }
@@ -25,26 +27,6 @@ const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 
 /** Zoom calls one admin click may spend; the scheduled job finishes anything left. */
 const INTERACTIVE_ZOOM_BUDGET = 60;
-
-/** Plain-language messages for the short codes stored in zoom_sync_error and returned by the Zoom helpers. */
-const ZOOM_MESSAGES: Record<string, string> = {
-  zoom_not_configured: 'Zoom is not connected yet. Add the Zoom credentials to the admin Worker first.',
-  zoom_auth_failed: 'Zoom refused the RMS credentials. Check the Server-to-Server OAuth app is active.',
-  zoom_rate_limited: 'Zoom asked us to slow down. The rest will be done by the next automatic run.',
-  zoom_unavailable: 'Zoom is not responding right now. Try again in a few minutes.',
-  zoom_not_found: 'Zoom could not find that meeting or user.',
-  zoom_bad_request: 'Zoom rejected the request.',
-  zoom_request_failed: 'The Zoom request failed.',
-  host_not_found: 'That email is not a user in the RMS Zoom account.',
-  host_not_licensed: 'That Zoom user has no paid licence. Registration needs a licensed host.',
-  host_inactive: 'That Zoom user is not active.',
-  registration_failed: 'Zoom rejected some students (usually an invalid email). The others were registered.',
-  sync_failed: 'Syncing with Zoom failed.',
-  in_past: 'Only future classes can be cancelled.',
-  not_found: 'There is no class on that date.',
-  already_cancelled: 'That class is already cancelled.'
-};
-const zoomMessage = (code: string) => ZOOM_MESSAGES[code] ?? 'Syncing with Zoom failed.';
 
 function revalidate(batchId: string) {
   try {
@@ -125,7 +107,12 @@ export async function createLiveSessionAction(batchId: string, input: LiveSessio
   }
 }
 
-export async function updateLiveSessionAction(batchId: string, sessionId: string, input: LiveSessionFormInput): Promise<ActionResult> {
+export async function updateLiveSessionAction(
+  batchId: string,
+  sessionId: string,
+  input: LiveSessionFormInput,
+  options: { applyThresholdToPast?: boolean } = {}
+): Promise<ActionResult> {
   try {
     const g = await guard(batchId, sessionId);
     if (!g.ok) return { success: false, error: g.error };
@@ -156,8 +143,19 @@ export async function updateLiveSessionAction(batchId: string, sessionId: string
     }
 
     if (!(await updateLiveSession(batchId, sessionId, v.data))) return { success: false, error: 'Live session not found.' };
+    let message: string | undefined;
+    if (
+      existing.deliveryMode === 'zoom_managed' &&
+      options.applyThresholdToPast === true &&
+      existing.attendanceThresholdPercent !== v.data.attendanceThresholdPercent
+    ) {
+      // "Also apply to past classes" (plan D-3): held classes take the new threshold; manual overrides are kept.
+      const changed = await reapplyThreshold(sessionId, v.data.attendanceThresholdPercent, v.data.durationMinutes);
+      message = `Past classes recounted at ${v.data.attendanceThresholdPercent}% (${changed} attendance ${changed === 1 ? 'record' : 'records'}). Manual changes were kept.`;
+    }
     revalidate(batchId);
-    return { success: true };
+    revalidatePath(`/batches/${batchId}/live-lectures/${sessionId}/attendance`, 'layout');
+    return { success: true, message };
   } catch (error) {
     console.error('Error updating live session:', error instanceof Error ? error.name : 'unknown');
     return { success: false, error: 'Failed to save the live session.' };

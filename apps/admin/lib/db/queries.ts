@@ -32,6 +32,7 @@ export * from './queries/student-report-card';
 export * from './queries/college-analytics';
 export * from './queries/live-sessions';
 export * from './queries/zoom-live';
+export * from './queries/zoom-attendance';
 export * from './queries/tutors';
 export * from './queries/overview';
 export * from './queries/global-search';

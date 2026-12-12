@@ -51,7 +51,9 @@ describe('Zoom-managed live sessions on the test database', { timeout: 90000 }, 
     },
     cancelRegistrant: async () => {
       zoomCalls.push('cancel');
-    }
+    },
+    listPastInstances: async () => [],
+    listPastParticipants: async () => ({ segments: [], calls: 1 })
   };
 
   beforeAll(async () => {
