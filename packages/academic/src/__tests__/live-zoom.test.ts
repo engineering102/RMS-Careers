@@ -10,7 +10,9 @@ import {
   matchOccurrences,
   registrationChanges,
   zoomName,
-  validateThreshold
+  validateThreshold,
+  nextHeldClass,
+  pickJoinTicket,
 } from '../live-zoom';
 
 // 2026-12-14 is a Monday.
@@ -140,5 +142,51 @@ describe('zoomName and validateThreshold', () => {
   it('accepts whole percentages from 1 to 100', () => {
     expect([1, 60, 100].every(validateThreshold)).toBe(true);
     expect([0, 101, 59.5, Number.NaN].some(validateThreshold)).toBe(false);
+  });
+});
+
+describe('nextHeldClass', () => {
+  // Mon, Wed, Fri at 19:00 IST for 60 minutes.
+  const schedule: LiveSchedule = { recurrenceDays: [1, 3, 5], startTime: '19:00', durationMinutes: 60, startsOn: '2026-12-14', endsOn: '2026-12-25' };
+  const at = (iso: string) => new Date(iso);
+
+  it('returns the class running now, then the next one once it ends', () => {
+    expect(nextHeldClass(schedule, at('2026-12-14T13:45:00Z'), []).next?.start.toISOString()).toBe('2026-12-14T13:30:00.000Z');
+    expect(nextHeldClass(schedule, at('2026-12-14T14:30:00Z'), []).next?.start.toISOString()).toBe('2026-12-16T13:30:00.000Z');
+  });
+
+  it('skips cancelled dates and reports the first one skipped', () => {
+    const r = nextHeldClass(schedule, at('2026-12-15T06:00:00Z'), ['2026-12-16', '2026-12-18']);
+    expect(r.skippedCancelled).toBe('2026-12-16');
+    expect(r.next?.start.toISOString()).toBe('2026-12-21T13:30:00.000Z');
+  });
+
+  it('has no next class when every remaining date is cancelled or the window is over', () => {
+    expect(nextHeldClass(schedule, at('2026-12-24T06:00:00Z'), ['2026-12-25']).next).toBeNull();
+    expect(nextHeldClass(schedule, at('2026-12-26T06:00:00Z'), [])).toEqual({ next: null, skippedCancelled: null });
+  });
+});
+
+describe('pickJoinTicket', () => {
+  const ticket = (first: string, last: string, extra: Partial<{ seriesStatus: string; ticketStatus: string; joinUrl: string | null }> = {}) => ({
+    seriesFirstDate: first,
+    seriesLastDate: last,
+    seriesStatus: 'active',
+    ticketStatus: 'active',
+    joinUrl: `https://zoom.us/w/12345678901?tk=${first}`,
+    ...extra
+  });
+
+  it('uses the series running now, and the next one after it has finished', () => {
+    const tickets = [ticket('2027-03-01', '2027-05-31'), ticket('2026-12-14', '2027-02-27')];
+    expect(pickJoinTicket(tickets, '2027-01-10')).toContain('2026-12-14');
+    expect(pickJoinTicket(tickets, '2027-02-28')).toContain('2027-03-01');
+  });
+
+  it('ignores cancelled tickets, deleted series and missing links', () => {
+    expect(pickJoinTicket([ticket('2026-12-14', '2027-02-27', { ticketStatus: 'cancelled' })], '2027-01-10')).toBeNull();
+    expect(pickJoinTicket([ticket('2026-12-14', '2027-02-27', { seriesStatus: 'deleted' })], '2027-01-10')).toBeNull();
+    expect(pickJoinTicket([ticket('2026-12-14', '2027-02-27', { joinUrl: null })], '2027-01-10')).toBeNull();
+    expect(pickJoinTicket([], '2027-01-10')).toBeNull();
   });
 });

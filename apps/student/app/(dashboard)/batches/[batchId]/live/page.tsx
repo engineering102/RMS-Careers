@@ -1,8 +1,10 @@
 import Link from 'next/link';
-import { ArrowLeft, CalendarClock, ExternalLink, Video } from 'lucide-react';
+import { ArrowLeft, CalendarClock, ExternalLink, Info, Video } from 'lucide-react';
 import { formatIstDateTime, istDateOf } from '@rms/academic/live-sessions';
 import { requireStudentEntitlement, assertBatchEntitlement } from '@/lib/db/queries/entitlements';
-import { getPublishedLiveSessions } from '@/lib/db/queries/live-sessions';
+import { getPublishedLiveSessions, getZoomSessionStates } from '@/lib/db/queries/live-sessions';
+import { JOIN_NOTICES, type JoinNotice } from '@/lib/db/queries/live-join';
+import { formatLongDate } from '@/lib/live/calendar';
 import { parseCalendarParams } from '@/lib/live/calendar';
 import { buildLiveCalendar, nextLecture } from '@/lib/live/live-calendar-data';
 import { EmptyEnrollmentView } from '@/components/shell/empty-enrollment';
@@ -18,7 +20,23 @@ export const metadata = {
 
 interface BatchLivePageProps {
   params: Promise<{ batchId: string }>;
-  searchParams: Promise<{ view?: string | string[]; date?: string | string[] }>;
+  searchParams: Promise<{ view?: string | string[]; date?: string | string[]; join?: string | string[] }>;
+}
+
+/** What the join route (/live/join/<id>) tells a student it could not forward to Zoom. */
+function joinNoticeText(notice: JoinNotice, date: string | null): string {
+  switch (notice) {
+    case 'not_registered':
+      return 'You’re not registered for this class on Zoom yet. Registration runs every few minutes; try again shortly. If it keeps happening, contact your coordinator.';
+    case 'cancelled':
+      return date ? `The class on ${formatLongDate(date)} was cancelled.` : 'This class was cancelled.';
+    case 'ended':
+      return 'This live session has ended; there are no more classes.';
+    case 'read_only':
+      return 'This batch is completed, so live classes can no longer be joined.';
+    case 'unavailable':
+      return 'Your Zoom link for this class isn’t available. Contact your coordinator.';
+  }
 }
 
 export default async function BatchLivePage({ params, searchParams }: BatchLivePageProps) {
@@ -42,8 +60,13 @@ export default async function BatchLivePage({ params, searchParams }: BatchLiveP
   const now = new Date();
   const basePath = `/batches/${batchId}/live`;
   const { view, anchor } = parseCalendarParams(query, istDateOf(now));
-  const calendar = buildLiveCalendar(sessions, { view, anchor, now, isReadOnly });
-  const upNext = isReadOnly ? null : nextLecture(sessions, now);
+  const zoomIds = sessions.filter((s) => s.deliveryMode === 'zoom_managed').map((s) => s.id);
+  const zoomStates = await getZoomSessionStates(context.student.id, zoomIds, istDateOf(now));
+  const calendar = buildLiveCalendar(sessions, { view, anchor, now, isReadOnly, zoomStates });
+  const upNext = isReadOnly ? null : nextLecture(sessions, now, zoomStates);
+  const rawNotice = Array.isArray(query.join) ? query.join[0] : query.join;
+  const joinNotice = JOIN_NOTICES.find((n) => n === rawNotice) ?? null;
+  const noticeDate = joinNotice === 'cancelled' && typeof query.date === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(query.date) ? query.date : null;
   const upNextLecture = upNext ? calendar.lectures.find((l) => l.id === upNext.session.id) : undefined;
   const upNextDate = upNext ? istDateOf(upNext.start) : null;
 
@@ -65,6 +88,13 @@ export default async function BatchLivePage({ params, searchParams }: BatchLiveP
       </header>
 
       <WorkspaceSubnav batchId={batchId} activeTab="live" />
+
+      {joinNotice && (
+        <p role="status" className="flex items-start gap-2 rounded-lg border border-border bg-muted/40 p-3 text-sm text-foreground">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          {joinNoticeText(joinNotice, noticeDate)}
+        </p>
+      )}
 
       {sessions.length === 0 ? (
         <EmptyState
@@ -103,6 +133,7 @@ export default async function BatchLivePage({ params, searchParams }: BatchLiveP
                     href={upNextLecture.joinUrl}
                     target="_blank"
                     rel="noopener noreferrer"
+                    referrerPolicy="no-referrer"
                     aria-label={`Join ${upNextLecture.title} on Zoom (opens in new tab)`}
                     className="inline-flex min-h-[44px] items-center gap-2 rounded-lg bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground shadow-sm transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
                   >
@@ -111,7 +142,11 @@ export default async function BatchLivePage({ params, searchParams }: BatchLiveP
                     <ExternalLink className="h-3.5 w-3.5 opacity-80" aria-hidden="true" />
                   </a>
                 ) : (
-                  <p className="max-w-[16rem] text-xs text-muted-foreground">Meeting link unavailable. Contact your coordinator.</p>
+                  <p className="max-w-[16rem] text-xs text-muted-foreground">
+                    {upNextLecture.linkState === 'not_registered'
+                      ? 'You’re not registered on Zoom yet. Try again in a few minutes.'
+                      : 'Meeting link unavailable. Contact your coordinator.'}
+                  </p>
                 )}
               </div>
             </section>

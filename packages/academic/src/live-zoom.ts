@@ -7,7 +7,7 @@
  * of at most 60 classes. A new series is created once the latest one is running low.
  */
 
-import { isoWeekday, validateSchedule, type LiveSchedule } from './live-sessions';
+import { istDateOf, isoWeekday, nextOccurrence, validateSchedule, type LiveSchedule } from './live-sessions';
 
 /** Occurrence cap of one Zoom recurring meeting (Phase 0 evidence). */
 export const ZOOM_MAX_OCCURRENCES = 60;
@@ -142,4 +142,51 @@ export function zoomName(fullName: string): { first_name: string; last_name: str
 
 export function validateThreshold(value: number): boolean {
   return Number.isInteger(value) && value >= 1 && value <= 100;
+}
+
+// ---------------------------------------------------------------------------------------------------------------
+// Phase 2: student join
+// ---------------------------------------------------------------------------------------------------------------
+
+/**
+ * The current or next class of a schedule that is not cancelled, plus the first cancelled class skipped on the way
+ * (so a student can be told "the class on 16 Dec was cancelled"). Looks at most 60 classes ahead.
+ */
+export function nextHeldClass(
+  schedule: LiveSchedule,
+  now: Date,
+  cancelledDates: Iterable<string>
+): { next: { start: Date; end: Date } | null; skippedCancelled: string | null } {
+  const cancelled = new Set(cancelledDates);
+  let cursor = now;
+  let skippedCancelled: string | null = null;
+  for (let i = 0; i < ZOOM_MAX_OCCURRENCES; i++) {
+    const occurrence = nextOccurrence(schedule, cursor);
+    if (!occurrence) return { next: null, skippedCancelled };
+    const date = istDateOf(occurrence.start);
+    if (!cancelled.has(date)) return { next: occurrence, skippedCancelled };
+    skippedCancelled ??= date;
+    cursor = occurrence.end;
+  }
+  return { next: null, skippedCancelled };
+}
+
+export interface StudentTicket {
+  seriesFirstDate: string;
+  seriesLastDate: string;
+  seriesStatus: string;
+  ticketStatus: string;
+  joinUrl: string | null;
+}
+
+/**
+ * The personal Zoom link a student should use today: their active ticket in the earliest active series that has not
+ * finished yet (series are back to back, so that is the one running now or starting next). Null when the student has
+ * no such ticket yet, i.e. the registration job has not reached them.
+ */
+export function pickJoinTicket(tickets: readonly StudentTicket[], today: string): string | null {
+  const usable = tickets
+    .filter((t) => t.seriesStatus === 'active' && t.ticketStatus === 'active' && t.joinUrl && t.seriesLastDate >= today)
+    .sort((a, b) => a.seriesFirstDate.localeCompare(b.seriesFirstDate));
+  return usable[0]?.joinUrl ?? null;
 }

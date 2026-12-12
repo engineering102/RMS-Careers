@@ -19,6 +19,7 @@ const session = (overrides: Partial<StudentLiveSession> = {}): StudentLiveSessio
   title: 'DSA Live Problem Solving',
   description: 'Patterns walkthrough',
   meetingUrl: 'https://us06web.zoom.us/j/12345678901?pwd=abc',
+  deliveryMode: 'manual_link',
   joiningInstructions: null,
   recurrenceDays: [1, 3, 5],
   startTime: '19:00',
@@ -177,5 +178,34 @@ describe('buildLiveCalendar', () => {
     const next = nextLecture([session(), session({ id: 'tue', recurrenceDays: [4], startTime: '08:00' })], NOW);
     expect(next?.session.id).toBe('s-1');
     expect(next?.start.toISOString()).toBe('2026-11-04T13:30:00.000Z');
+  });
+});
+
+describe('Zoom-managed sessions', () => {
+  const zoom = session({ id: 'z-1', deliveryMode: 'zoom_managed', meetingUrl: null });
+  const options = { view: 'week' as const, anchor: '2026-11-04', now: NOW, isReadOnly: false };
+
+  it('links to the RMS join route once the student is registered, never to a Zoom link', () => {
+    const registered = buildLiveCalendar([zoom], { ...options, zoomStates: new Map([['z-1', { registered: true, cancelledDates: [] }]]) });
+    expect(registered.lectures[0]).toMatchObject({ linkState: 'available', joinUrl: '/live/join/z-1' });
+
+    const waiting = buildLiveCalendar([zoom], { ...options, zoomStates: new Map([['z-1', { registered: false, cancelledDates: [] }]]) });
+    expect(waiting.lectures[0]).toMatchObject({ linkState: 'not_registered', joinUrl: null });
+    expect(buildLiveCalendar([zoom], options).lectures[0].linkState).toBe('not_registered');
+    expect(JSON.stringify(registered)).not.toMatch(/zoom\.us/);
+  });
+
+  it('marks cancelled classes and skips them for "Up next"', () => {
+    const zoomStates = new Map([['z-1', { registered: true, cancelledDates: ['2026-11-04'] }]]);
+    const data = buildLiveCalendar([zoom], { ...options, zoomStates });
+    expect(data.events.find((e) => e.date === '2026-11-04')?.cancelled).toBe(true);
+    expect(data.events.find((e) => e.date === '2026-11-06')?.cancelled).toBe(false);
+    expect(nextLecture([zoom], NOW, zoomStates)?.start.toISOString()).toBe('2026-11-06T13:30:00.000Z');
+    expect(nextLecture([zoom], NOW)?.start.toISOString()).toBe('2026-11-04T13:30:00.000Z');
+  });
+
+  it('still hides the join route for a completed batch', () => {
+    const data = buildLiveCalendar([zoom], { ...options, isReadOnly: true, zoomStates: new Map([['z-1', { registered: true, cancelledDates: [] }]]) });
+    expect(data.lectures[0]).toMatchObject({ linkState: 'read_only', joinUrl: null });
   });
 });

@@ -22,6 +22,7 @@
       "@rms/db/content-subjects": ["../../packages/db/src/content-subjects"],
       "@rms/db/guard-env": ["../../packages/db/src/guard-env"],
       "@rms/academic/live-sessions": ["../../packages/academic/src/live-sessions"],
+      "@rms/academic/live-zoom": ["../../packages/academic/src/live-zoom"],
       "@rms/academic/scope": ["../../packages/academic/src/scope"],
       "@rms/academic/tutor/*": ["../../packages/academic/src/tutor/*"]
     },
