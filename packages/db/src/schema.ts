@@ -617,6 +617,9 @@ export const notifications = pgTable(
 // matching single weekday. Not modelled: per-occurrence cancellation or rescheduling, host/start links,
 // non-weekly patterns. CHECK constraints live in the migration SQL (Drizzle 0.31 cannot declare them):
 // bls_duration_chk, bls_days_chk, bls_time_chk, bls_window_chk.
+// Migration 0007 (live-attendance plan §5) adds Zoom-managed sessions: delivery_mode 'zoom_managed' has no pasted
+// meeting_url; the platform creates the Zoom meetings and registers students. CHECKs: bls_delivery_mode_chk,
+// bls_delivery_fields_chk, bls_threshold_chk.
 export const batchLiveSessions = pgTable(
   'batch_live_sessions',
   {
@@ -626,8 +629,17 @@ export const batchLiveSessions = pgTable(
       .references(() => batches.id, { onDelete: 'cascade' }),
     title: text('title').notNull(),
     description: text('description'),
-    // Validated Zoom join URL. May carry a meeting passcode: never log it.
-    meetingUrl: text('meeting_url').notNull(),
+    // Validated Zoom join URL for 'manual_link' sessions; null for 'zoom_managed'. May carry a passcode: never log it.
+    meetingUrl: text('meeting_url'),
+    // 'manual_link' (pasted link, the 0006 behaviour) | 'zoom_managed'.
+    deliveryMode: varchar('delivery_mode', { length: 16 }).notNull().default('manual_link'),
+    // Zoom user (email) hosting a zoom_managed session's meetings.
+    zoomHostUser: text('zoom_host_user'),
+    // Present when attended minutes >= this % of the scheduled duration. Snapshotted on each occurrence.
+    attendanceThresholdPercent: smallint('attendance_threshold_percent').notNull().default(60),
+    // Last Zoom setup/sync outcome for a zoom_managed session: a short error code, never a raw Zoom message.
+    zoomSyncError: varchar('zoom_sync_error', { length: 64 }),
+    zoomSyncedAt: timestamp('zoom_synced_at', { withTimezone: true }),
     joiningInstructions: text('joining_instructions'),
     // ISO weekdays, 1 = Monday .. 7 = Sunday.
     recurrenceDays: smallint('recurrence_days').array().notNull(),
@@ -645,6 +657,115 @@ export const batchLiveSessions = pgTable(
   },
   (table) => ({
     batchPublishedIdx: index('batch_live_sessions_batch_pub_idx').on(table.batchId, table.isPublished)
+  })
+);
+
+// One Zoom recurring meeting of a zoom_managed session (migration 0007). Zoom caps a recurring meeting at 60
+// occurrences, so a long session is a chain of series. CHECK: lszs_status_chk.
+export const liveSessionZoomSeries = pgTable(
+  'live_session_zoom_series',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    liveSessionId: uuid('live_session_id')
+      .notNull()
+      .references(() => batchLiveSessions.id, { onDelete: 'cascade' }),
+    zoomMeetingId: text('zoom_meeting_id').notNull(),
+    firstDate: date('first_date', { mode: 'string' }).notNull(),
+    lastDate: date('last_date', { mode: 'string' }).notNull(),
+    occurrenceCount: smallint('occurrence_count').notNull(),
+    // 'active' | 'finished' | 'deleted'
+    status: varchar('status', { length: 16 }).notNull().default('active'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => ({
+    zoomMeetingUnique: uniqueIndex('live_session_zoom_series_meeting_uq').on(table.zoomMeetingId),
+    sessionIdx: index('live_session_zoom_series_session_idx').on(table.liveSessionId)
+  })
+);
+
+// One class on one date of a zoom_managed session (migration 0007). CHECK: lso_status_chk, lso_threshold_chk.
+export const liveSessionOccurrences = pgTable(
+  'live_session_occurrences',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    liveSessionId: uuid('live_session_id')
+      .notNull()
+      .references(() => batchLiveSessions.id, { onDelete: 'cascade' }),
+    seriesId: uuid('series_id')
+      .notNull()
+      .references(() => liveSessionZoomSeries.id, { onDelete: 'cascade' }),
+    classDate: date('class_date', { mode: 'string' }).notNull(),
+    zoomOccurrenceId: text('zoom_occurrence_id'),
+    // 'scheduled' | 'cancelled' | 'held' | 'no_data'
+    status: varchar('status', { length: 16 }).notNull().default('scheduled'),
+    thresholdPercent: smallint('threshold_percent'),
+    syncedAt: timestamp('synced_at', { withTimezone: true }),
+    // Short error code, never a raw Zoom message.
+    syncError: varchar('sync_error', { length: 64 })
+  },
+  (table) => ({
+    sessionDateUnique: uniqueIndex('live_session_occurrences_session_date_uq').on(table.liveSessionId, table.classDate),
+    seriesIdx: index('live_session_occurrences_series_idx').on(table.seriesId)
+  })
+);
+
+// One student's Zoom registration ("ticket") for one series (migration 0007). join_url is a personal link: treat it
+// as a secret (never log it, never show it to tutors or admins, never export it). CHECK: lsr_status_chk.
+export const liveSessionRegistrants = pgTable(
+  'live_session_registrants',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    seriesId: uuid('series_id')
+      .notNull()
+      .references(() => liveSessionZoomSeries.id, { onDelete: 'cascade' }),
+    studentId: integer('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    batchId: uuid('batch_id')
+      .notNull()
+      .references(() => batches.id, { onDelete: 'cascade' }),
+    zoomRegistrantId: text('zoom_registrant_id').notNull(),
+    joinUrl: text('join_url').notNull(),
+    // 'active' | 'cancelled'
+    status: varchar('status', { length: 16 }).notNull().default('active'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true })
+  },
+  (table) => ({
+    seriesStudentUnique: uniqueIndex('live_session_registrants_series_student_uq').on(table.seriesId, table.studentId),
+    studentIdx: index('live_session_registrants_student_idx').on(table.studentId)
+  })
+);
+
+// One student's attendance at one class (migration 0007; written from Phase 3). Rows exist only for students enrolled
+// on that class date. CHECKs: la_status_chk, la_source_chk, la_minutes_chk.
+export const liveAttendance = pgTable(
+  'live_attendance',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    occurrenceId: uuid('occurrence_id')
+      .notNull()
+      .references(() => liveSessionOccurrences.id, { onDelete: 'cascade' }),
+    studentId: integer('student_id')
+      .notNull()
+      .references(() => students.id, { onDelete: 'cascade' }),
+    batchId: uuid('batch_id')
+      .notNull()
+      .references(() => batches.id, { onDelete: 'cascade' }),
+    minutesAttended: integer('minutes_attended').notNull().default(0),
+    firstJoinAt: timestamp('first_join_at', { withTimezone: true }),
+    lastLeaveAt: timestamp('last_leave_at', { withTimezone: true }),
+    // 'present' | 'absent' | 'excused'
+    status: varchar('status', { length: 16 }).notNull(),
+    // 'zoom' | 'csv' | 'manual'
+    source: varchar('source', { length: 16 }).notNull(),
+    overrideReason: text('override_reason'),
+    overriddenByUserId: uuid('overridden_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => ({
+    occurrenceStudentUnique: uniqueIndex('live_attendance_occurrence_student_uq').on(table.occurrenceId, table.studentId),
+    studentBatchIdx: index('live_attendance_student_batch_idx').on(table.studentId, table.batchId)
   })
 );
 
@@ -995,6 +1116,10 @@ export type NewNotification = typeof notifications.$inferInsert;
 
 export type BatchLiveSession = typeof batchLiveSessions.$inferSelect;
 export type NewBatchLiveSession = typeof batchLiveSessions.$inferInsert;
+export type LiveSessionZoomSeries = typeof liveSessionZoomSeries.$inferSelect;
+export type LiveSessionOccurrence = typeof liveSessionOccurrences.$inferSelect;
+export type LiveSessionRegistrant = typeof liveSessionRegistrants.$inferSelect;
+export type LiveAttendance = typeof liveAttendance.$inferSelect;
 
 // ==========================================
 // 9. ZOD VALIDATION SCHEMAS

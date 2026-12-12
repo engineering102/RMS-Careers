@@ -29,8 +29,8 @@ describe('migration journal', () => {
     }
   });
 
-  it('ends with 0006', () => {
-    expect(journal.entries.at(-1)?.tag).toBe(TAG);
+  it('has 0006 at index 6', () => {
+    expect(journal.entries[6]?.tag).toBe(TAG);
   });
 });
 
@@ -71,11 +71,12 @@ describe('schema.ts matches 0006', () => {
     expect(col?.notNull).toBe(false);
   });
 
-  it('defines batch_live_sessions with the columns created by the migration', () => {
+  it('defines batch_live_sessions with the columns created by the migration (plus those 0007 adds)', () => {
     const config = getTableConfig(batchLiveSessions);
     expect(config.name).toBe('batch_live_sessions');
-    const sqlColumns = [...sql.matchAll(/^\t"([a-z_]+)" /gm)].map((m) => m[1]).sort();
-    expect(config.columns.map((c) => c.name).sort()).toEqual(sqlColumns);
+    const sqlColumns = [...sql.matchAll(/^\t"([a-z_]+)" /gm)].map((m) => m[1]);
+    const added0007 = ['delivery_mode', 'zoom_host_user', 'attendance_threshold_percent', 'zoom_sync_error', 'zoom_synced_at'];
+    expect(config.columns.map((c) => c.name).sort()).toEqual([...sqlColumns, ...added0007].sort());
     expect(config.indexes.map((i) => i.config.name)).toEqual(['batch_live_sessions_batch_pub_idx']);
   });
 });

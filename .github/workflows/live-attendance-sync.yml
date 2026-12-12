@@ -1,0 +1,44 @@
+# Live-lecture Zoom sync (docs/plans/live-attendance-plan.md §4, decision D-6). THIS WORKFLOW DOES NOT DEPLOY,
+# MIGRATE OR READ THE DATABASE: it only calls the admin portal's job endpoint, which does the work.
+#
+# Every 30 minutes from 05:30 to 00:00 IST, POST https://admin.rms-careers.com/api/jobs/live-attendance with the
+# LIVE_JOB_TOKEN repository secret (the same value as the rms-admin Worker secret of that name).
+#
+# Safety:
+#   * The repository is public, so this log is public: the endpoint returns counts only, and curl prints nothing else.
+#   * The token reaches curl through the environment, never the command line, and is masked by GitHub.
+#   * Until LIVE_JOB_TOKEN is set, each run exits early with a notice instead of failing.
+#   * GitHub may start a scheduled run late or skip one when busy; the job is idempotent, and admins can also press
+#     "Sync with Zoom", so a late run only delays registrations.
+name: Live attendance sync
+
+on:
+  schedule:
+    - cron: '*/30 0-18 * * *'
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: live-attendance-sync
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Call the admin job endpoint
+        env:
+          LIVE_JOB_TOKEN: ${{ secrets.LIVE_JOB_TOKEN }}
+          JOB_URL: https://admin.rms-careers.com/api/jobs/live-attendance
+        run: |
+          if [ -z "$LIVE_JOB_TOKEN" ]; then
+            echo "::notice::LIVE_JOB_TOKEN is not set; skipping."
+            exit 0
+          fi
+          status=$(curl -sS -o response.json -w '%{http_code}' --max-time 480 -X POST \
+            -H "Authorization: Bearer ${LIVE_JOB_TOKEN}" "$JOB_URL")
+          echo "HTTP $status"
+          cat response.json; echo
+          test "$status" = "200"

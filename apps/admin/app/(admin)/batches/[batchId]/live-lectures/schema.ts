@@ -6,6 +6,7 @@ import {
   validateSchedule,
   type ScheduleError
 } from '@rms/academic/live-sessions';
+import { DEFAULT_ATTENDANCE_THRESHOLD } from '@rms/academic/live-zoom';
 
 const optionalText = (label: string, max: number) =>
   z
@@ -37,12 +38,24 @@ const SCHEDULE_FIELD: Record<ScheduleError, { field: string; message: string }> 
   }
 };
 
-/** Live session form (tutor plan §6.2). Time zone is fixed to IST in v1. */
+/**
+ * Live session form (tutor plan §6.2; Zoom-managed sessions: live-attendance plan Phase 1). Time zone is fixed to IST
+ * in v1. A 'manual_link' session needs a pasted Zoom link; a 'zoom_managed' session needs the Zoom host's email
+ * instead, and the platform creates the meetings.
+ */
 export const liveSessionSchema = z
   .object({
     title: z.string({ required_error: 'Title is required' }).trim().min(1, 'Title is required').max(200, 'Title must not exceed 200 characters'),
     description: optionalText('Description', 2000),
-    meetingUrl: z.string({ required_error: 'Meeting link is required' }),
+    deliveryMode: z.enum(['manual_link', 'zoom_managed']).default('manual_link'),
+    meetingUrl: z.string().nullish(),
+    zoomHostUser: z.string().trim().max(320).nullish(),
+    attendanceThresholdPercent: z
+      .number({ invalid_type_error: 'Enter a percentage' })
+      .int('Enter a whole percentage')
+      .min(1, 'Enter a percentage from 1 to 100')
+      .max(100, 'Enter a percentage from 1 to 100')
+      .default(DEFAULT_ATTENDANCE_THRESHOLD),
     joiningInstructions: optionalText('Joining instructions', 2000),
     recurrenceDays: z.array(z.number().int()).max(7),
     startTime: z.string().trim(),
@@ -52,10 +65,22 @@ export const liveSessionSchema = z
     isPublished: z.boolean().default(false)
   })
   .transform((value, ctx) => {
-    const meeting = parseZoomMeetingUrl(value.meetingUrl);
-    if (!meeting.ok) {
-      ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['meetingUrl'], message: meeting.reason });
-      return z.NEVER;
+    let meetingUrl: string | null = null;
+    let zoomHostUser: string | null = null;
+    if (value.deliveryMode === 'manual_link') {
+      const meeting = parseZoomMeetingUrl(value.meetingUrl ?? '');
+      if (!meeting.ok) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['meetingUrl'], message: meeting.reason });
+        return z.NEVER;
+      }
+      meetingUrl = meeting.url;
+    } else {
+      const host = z.string().email().safeParse(value.zoomHostUser ?? '');
+      if (!host.success) {
+        ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['zoomHostUser'], message: 'Enter the Zoom host’s email address.' });
+        return z.NEVER;
+      }
+      zoomHostUser = host.data.toLowerCase();
     }
     const recurrenceDays = [...value.recurrenceDays].sort((a, b) => a - b);
     const scheduleError = validateSchedule({ ...value, recurrenceDays });
@@ -64,7 +89,7 @@ export const liveSessionSchema = z
       ctx.addIssue({ code: z.ZodIssueCode.custom, path: [field], message });
       return z.NEVER;
     }
-    return { ...value, meetingUrl: meeting.url, recurrenceDays };
+    return { ...value, meetingUrl, zoomHostUser, recurrenceDays };
   });
 
 export type LiveSessionFormInput = z.input<typeof liveSessionSchema>;
