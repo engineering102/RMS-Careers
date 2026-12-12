@@ -24,13 +24,15 @@ export interface CopySourceBatch {
   name: string;
   status: string;
   startDate: Date | string | null;
+  collegeName: string;
+  programName: string;
 }
 
 const toDate = (value: Date | string | null) => (value ? new Date(value) : null);
 
 /**
  * Copies another batch's curriculum into this one in a single step, instead of placing every item by
- * hand. Source batches are limited to the same program, so their content is eligible here.
+ * hand. The source can be any other batch, including one from a different college or program.
  */
 export function CopyCurriculumDialog({
   batchId,
@@ -60,11 +62,11 @@ export function CopyCurriculumDialog({
       const res = await copyCurriculumFromBatchAction(batchId, { sourceBatchId: sourceId, shiftDates: shiftDates && canShift });
       if (res.success) {
         const { copied, skipped } = res.data;
-        const skippedTotal = skipped.alreadyPlaced + skipped.notPublished + skipped.otherProgram;
+        const skippedTotal = skipped.alreadyPlaced + skipped.notPublished;
         toast.success(
           `Copied ${copied} ${copied === 1 ? 'item' : 'items'}.` +
             (skippedTotal > 0
-              ? ` Skipped ${skippedTotal}: ${skipped.alreadyPlaced} already here, ${skipped.notPublished} not published, ${skipped.otherProgram} from another program.`
+              ? ` Skipped ${skippedTotal}: ${skipped.alreadyPlaced} already here, ${skipped.notPublished} not published.`
               : '')
         );
         setOpen(false);
@@ -99,7 +101,7 @@ export function CopyCurriculumDialog({
 
           {sourceBatches.length === 0 ? (
             <p className="rounded-md border border-dashed p-3 text-sm text-muted-foreground">
-              There is no other batch in this program to copy from yet.
+              There is no other batch to copy from yet.
             </p>
           ) : (
             <div className="grid gap-4">
@@ -107,12 +109,12 @@ export function CopyCurriculumDialog({
                 <Label htmlFor="copy-source-batch">Copy from</Label>
                 <Select value={sourceId} onValueChange={setSourceId}>
                   <SelectTrigger id="copy-source-batch">
-                    <SelectValue placeholder="Choose a batch of this program" />
+                    <SelectValue placeholder="Choose a batch" />
                   </SelectTrigger>
                   <SelectContent>
                     {sourceBatches.map((b) => (
                       <SelectItem key={b.id} value={b.id}>
-                        {b.name} ({b.status})
+                        {b.name} · {b.collegeName} · {b.programName} ({b.status})
                       </SelectItem>
                     ))}
                   </SelectContent>

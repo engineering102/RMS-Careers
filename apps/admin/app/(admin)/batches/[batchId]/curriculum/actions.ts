@@ -373,8 +373,8 @@ export async function reorderCurriculumAction(
 }
 
 /**
- * Copies another batch's curriculum into this batch. The source must be a different batch of the same
- * program; a completed or archived target stays read-only, as for every other curriculum change.
+ * Copies another batch's curriculum into this batch. The source can be any other batch, in any program;
+ * a completed or archived target stays read-only, as for every other curriculum change.
  */
 export async function copyCurriculumFromBatchAction(
   batchId: string,
@@ -398,14 +398,10 @@ export async function copyCurriculumFromBatchAction(
     if (IMMUTABLE_BATCH_STATUSES.includes(batch.status)) {
       return { success: false, error: `Cannot modify curriculum for a ${batch.status} batch.` };
     }
-    if (source.programId !== batch.programId) {
-      return { success: false, error: 'Curriculum can only be copied between batches of the same program.' };
-    }
 
     const result = await copyCurriculumFromBatch({
       sourceBatchId: source.id,
       targetBatchId: batch.id,
-      targetProgramId: batch.programId,
       shiftDays: shiftDates ? dayShiftBetween(source.startDate, batch.startDate) : null
     });
 
@@ -415,7 +411,7 @@ export async function copyCurriculumFromBatchAction(
     if (result.copied === 0) {
       return {
         success: false,
-        error: `Nothing to copy: ${result.skipped.alreadyPlaced} already in this batch, ${result.skipped.notPublished} not published, ${result.skipped.otherProgram} from another program.`
+        error: `Nothing to copy: ${result.skipped.alreadyPlaced} already in this batch, ${result.skipped.notPublished} not published.`
       };
     }
 

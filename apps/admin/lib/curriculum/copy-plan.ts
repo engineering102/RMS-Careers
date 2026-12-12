@@ -8,8 +8,6 @@ export interface CopySourcePlacement {
   isRequired: boolean;
   availableFrom: Date | null;
   dueAt: Date | null;
-  /** Program the content belongs to; null for global content. */
-  contentProgramId: number | null;
   lifecycleStatus: 'draft' | 'published' | 'archived';
 }
 
@@ -35,8 +33,6 @@ export interface CurriculumCopyPlan {
     alreadyPlaced: number;
     /** Draft or archived content cannot be newly placed. */
     notPublished: number;
-    /** Content owned by a different program than the target batch. */
-    otherProgram: number;
   };
 }
 
@@ -52,16 +48,15 @@ export function dayShiftBetween(sourceStart: Date | null, targetStart: Date | nu
 }
 
 /**
- * Decides which placements of the source batch are copied into the target batch. The same rules as
- * adding one item by hand apply: published content only, global or owned by the target's program,
- * and never a second placement of the same item. Week numbers and the required flag are kept. Items
- * land after whatever the target already has in that week. Dates are shifted by `shiftDays`, or
- * cleared when it is null.
+ * Decides which placements of the source batch are copied into the target batch. Published content
+ * only, and never a second placement of the same item. The source may belong to any program: students
+ * are entitled to anything placed in their batch, so content owned by another program is copied too.
+ * Week numbers and the required flag are kept. Items land after whatever the target already has in
+ * that week. Dates are shifted by `shiftDays`, or cleared when it is null.
  */
 export function planCurriculumCopy(input: {
   source: readonly CopySourcePlacement[];
   target: readonly CopyTargetPlacement[];
-  targetProgramId: number;
   shiftDays: number | null;
 }): CurriculumCopyPlan {
   const placed = new Set(input.target.map((p) => p.contentItemId));
@@ -70,7 +65,7 @@ export function planCurriculumCopy(input: {
     nextSequence.set(p.weekNumber, Math.max(nextSequence.get(p.weekNumber) ?? 0, p.sequenceOrder));
   }
 
-  const plan: CurriculumCopyPlan = { rows: [], skipped: { alreadyPlaced: 0, notPublished: 0, otherProgram: 0 } };
+  const plan: CurriculumCopyPlan = { rows: [], skipped: { alreadyPlaced: 0, notPublished: 0 } };
   const shift = (d: Date | null) =>
     d && input.shiftDays !== null ? new Date(d.getTime() + input.shiftDays * DAY_MS) : null;
 
@@ -85,10 +80,6 @@ export function planCurriculumCopy(input: {
     }
     if (item.lifecycleStatus !== 'published') {
       plan.skipped.notPublished++;
-      continue;
-    }
-    if (item.contentProgramId !== null && item.contentProgramId !== input.targetProgramId) {
-      plan.skipped.otherProgram++;
       continue;
     }
     const sequenceOrder = (nextSequence.get(item.weekNumber) ?? 0) + 1;
