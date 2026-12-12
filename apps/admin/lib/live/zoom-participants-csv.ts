@@ -7,12 +7,15 @@ import Papa from 'papaparse';
  * The export may start with a meeting summary block (Meeting ID, Topic, …) before the participant table, so the
  * participant header is found by its columns: an email column plus join and leave times. Zoom writes times in the
  * exporting account's time zone without saying which; the RMS Zoom account runs on IST, so they are read as IST.
- * Rows without both times are skipped. The file's other columns (names, IP data, …) are ignored and never stored.
+ * Rows without both times are skipped. The display name is kept only to list people who match no registration; the
+ * file's other columns (IP data, location, …) are ignored and never stored.
  */
 
 export interface CsvParticipant {
   /** Lower-cased email, or null for a guest without one. */
   email: string | null;
+  /** Display name, kept only to describe someone who matches no registration. */
+  name: string | null;
   joinTime: string;
   leaveTime: string;
 }
@@ -28,6 +31,7 @@ const normalise = (h: string) => h.replace(/^﻿/, '').trim().toLowerCase().repl
 const isEmailHeader = (h: string) => h === 'email' || h === 'user email' || h === 'participant email' || h === 'e-mail';
 const isJoinHeader = (h: string) => h.startsWith('join time');
 const isLeaveHeader = (h: string) => h.startsWith('leave time');
+const isNameHeader = (h: string) => h.startsWith('name') || h === 'participant' || h === 'user name';
 
 /**
  * '12/15/2026 07:01:23 PM', '12/15/2026 19:01', '2026-12-15 19:01:23' or '2026-12-15T19:01:23' (IST) → ISO instant.
@@ -75,6 +79,7 @@ export function parseZoomParticipantsCsv(text: string): ParticipantCsvResult {
   const emailAt = header.findIndex(isEmailHeader);
   const joinAt = header.findIndex(isJoinHeader);
   const leaveAt = header.findIndex(isLeaveHeader);
+  const nameAt = header.findIndex(isNameHeader);
 
   const body = lines.slice(headerIndex + 1);
   if (body.length > MAX_CSV_ROWS) return { ok: false, error: 'too_many_rows' };
@@ -89,7 +94,8 @@ export function parseZoomParticipantsCsv(text: string): ParticipantCsvResult {
       continue;
     }
     const email = (row[emailAt] ?? '').trim().toLowerCase();
-    participants.push({ email: email.includes('@') ? email : null, joinTime, leaveTime });
+    const name = nameAt >= 0 ? (row[nameAt] ?? '').trim().slice(0, 200) || null : null;
+    participants.push({ email: email.includes('@') ? email : null, name, joinTime, leaveTime });
   }
   if (participants.length === 0) return { ok: false, error: 'no_valid_rows' };
   return { ok: true, participants, skippedRows };
