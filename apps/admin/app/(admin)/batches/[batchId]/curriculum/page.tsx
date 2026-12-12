@@ -35,12 +35,12 @@ export default async function BatchCurriculumPage(props: {
     notFound();
   }
 
-  const [college, program, curriculum, eligibleContent, programBatches] = await Promise.all([
+  const [college, program, curriculum, eligibleContent, allBatches] = await Promise.all([
     getCollegeById(batch.collegeId),
     getProgramById(batch.programId),
     getBatchCurriculum(batchId),
     getEligibleContentForBatch(batchId, { limit: ELIGIBLE_CONTENT_LIMIT }),
-    getBatchesWithDetails({ programId: batch.programId })
+    getBatchesWithDetails()
   ]);
 
   return (
@@ -51,9 +51,9 @@ export default async function BatchCurriculumPage(props: {
       initialCurriculum={curriculum}
       eligibleContent={eligibleContent}
       eligibleContentLimit={ELIGIBLE_CONTENT_LIMIT}
-      copySourceBatches={programBatches
+      copySourceBatches={allBatches
         .filter((b) => b.id !== batch.id)
-        .map((b) => ({ id: b.id, name: b.name, status: b.status, startDate: b.startDate }))}
+        .map((b) => ({ id: b.id, name: b.name, status: b.status, startDate: b.startDate, collegeName: b.collegeName, programName: b.programName }))}
     />
   );
 }

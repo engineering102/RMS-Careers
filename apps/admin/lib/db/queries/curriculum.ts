@@ -477,7 +477,6 @@ export interface CopyCurriculumResult {
 export async function copyCurriculumFromBatch(input: {
   sourceBatchId: string;
   targetBatchId: string;
-  targetProgramId: number;
   shiftDays: number | null;
 }): Promise<CopyCurriculumResult> {
   const [source, target] = await Promise.all([
@@ -488,7 +487,6 @@ export async function copyCurriculumFromBatch(input: {
   const plan = planCurriculumCopy({
     source,
     target,
-    targetProgramId: input.targetProgramId,
     shiftDays: input.shiftDays
   });
 

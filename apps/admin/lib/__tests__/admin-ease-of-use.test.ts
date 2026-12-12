@@ -119,7 +119,7 @@ describe('confirmBatchEnrollmentsAction', () => {
 describe('copyCurriculumFromBatchAction', () => {
   const source = { ...batchRow, id: SOURCE_ID, name: 'CSE 2025', startDate: new Date('2026-09-01T00:00:00Z') };
   const byId = (rows: Record<string, unknown>) => (id: string) => Promise.resolve(rows[id] ?? null);
-  const skipped = { alreadyPlaced: 0, notPublished: 0, otherProgram: 0 };
+  const skipped = { alreadyPlaced: 0, notPublished: 0 };
 
   it('copies with the day gap between the two start dates', async () => {
     mocks.getBatchById.mockImplementation(byId({ [BATCH_ID]: batchRow, [SOURCE_ID]: source }));
@@ -129,7 +129,6 @@ describe('copyCurriculumFromBatchAction', () => {
     expect(mocks.copyCurriculumFromBatch).toHaveBeenCalledWith({
       sourceBatchId: SOURCE_ID,
       targetBatchId: BATCH_ID,
-      targetProgramId: 3,
       shiftDays: 30
     });
   });
@@ -143,7 +142,6 @@ describe('copyCurriculumFromBatchAction', () => {
 
   it.each([
     ['the batch itself as the source', { [BATCH_ID]: batchRow }, BATCH_ID, /different batch/],
-    ['a source from another program', { [BATCH_ID]: batchRow, [SOURCE_ID]: { ...source, programId: 9 } }, SOURCE_ID, /same program/],
     ['a read-only target', { [BATCH_ID]: { ...batchRow, status: 'archived' }, [SOURCE_ID]: source }, SOURCE_ID, /archived batch/],
     ['a missing source', { [BATCH_ID]: batchRow }, SOURCE_ID, /not found/]
   ])('refuses %s', async (_label, rows, sourceBatchId, message) => {
@@ -175,27 +173,24 @@ describe('planCurriculumCopy', () => {
     isRequired: true,
     availableFrom: null,
     dueAt: null,
-    contentProgramId: null,
     lifecycleStatus: 'published',
     ...over
   });
 
-  it('skips items already placed, unpublished, or owned by another program, and counts each', () => {
+  it('skips items already placed or unpublished, counts each, and copies content of any program', () => {
     const plan = planCurriculumCopy({
       source: [
         item('a'),
         item('b', { lifecycleStatus: 'draft' }),
         item('c', { lifecycleStatus: 'archived' }),
-        item('d', { contentProgramId: 9 }),
-        item('e', { contentProgramId: 3 }),
+        item('d'),
         item('f')
       ],
       target: [{ contentItemId: 'f', weekNumber: 1, sequenceOrder: 1 }],
-      targetProgramId: 3,
       shiftDays: null
     });
-    expect(plan.rows.map((r) => r.contentItemId)).toEqual(['a', 'e']);
-    expect(plan.skipped).toEqual({ alreadyPlaced: 1, notPublished: 2, otherProgram: 1 });
+    expect(plan.rows.map((r) => r.contentItemId)).toEqual(['a', 'd']);
+    expect(plan.skipped).toEqual({ alreadyPlaced: 1, notPublished: 2 });
   });
 
   it('keeps weeks and source order, placing copies after what the target already has in a week', () => {
@@ -206,7 +201,6 @@ describe('planCurriculumCopy', () => {
         item('w2-first', { weekNumber: 2, sequenceOrder: 1 })
       ],
       target: [{ contentItemId: 'existing', weekNumber: 2, sequenceOrder: 4 }],
-      targetProgramId: 3,
       shiftDays: null
     });
     expect(plan.rows.map((r) => [r.contentItemId, r.weekNumber, r.sequenceOrder, r.isRequired])).toEqual([
@@ -220,11 +214,11 @@ describe('planCurriculumCopy', () => {
     const source = [
       item('a', { availableFrom: new Date('2026-09-01T03:30:00Z'), dueAt: new Date('2026-09-08T18:29:00Z') })
     ];
-    const shifted = planCurriculumCopy({ source, target: [], targetProgramId: 3, shiftDays: 30 }).rows[0];
+    const shifted = planCurriculumCopy({ source, target: [], shiftDays: 30 }).rows[0];
     expect(shifted.availableFrom).toEqual(new Date('2026-10-01T03:30:00Z'));
     expect(shifted.dueAt).toEqual(new Date('2026-10-08T18:29:00Z'));
 
-    const cleared = planCurriculumCopy({ source, target: [], targetProgramId: 3, shiftDays: null }).rows[0];
+    const cleared = planCurriculumCopy({ source, target: [], shiftDays: null }).rows[0];
     expect(cleared.availableFrom).toBeNull();
     expect(cleared.dueAt).toBeNull();
   });
