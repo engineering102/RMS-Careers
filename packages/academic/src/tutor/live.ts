@@ -2,7 +2,9 @@ import 'server-only';
 
 /**
  * Live sessions of a tutor's batches (tutor plan §8 /batches/[batchId]/live). Tutors see unpublished sessions too
- * and get the Join link; the link may carry a passcode, so it is never logged.
+ * and get the Join link of a pasted-link session; the link may carry a passcode, so it is never logged.
+ * A Zoom-managed session has no shared link (meetingUrl is null): the host starts it from their own Zoom app, and
+ * tutors follow its attendance (live-attendance plan, Phase 3).
  */
 import { and, asc, eq } from 'drizzle-orm';
 import { batchLiveSessions } from '@rms/db/schema';
@@ -14,7 +16,12 @@ export interface TutorLiveSession {
   batchId: string;
   title: string;
   description: string | null;
-  meetingUrl: string;
+  /** Null for a Zoom-managed session. */
+  meetingUrl: string | null;
+  deliveryMode: 'manual_link' | 'zoom_managed';
+  /** Zoom user who hosts a Zoom-managed session; null for pasted-link sessions. */
+  zoomHostUser: string | null;
+  attendanceThresholdPercent: number;
   joiningInstructions: string | null;
   recurrenceDays: number[];
   startTime: string;
@@ -30,6 +37,9 @@ const columns = {
   title: batchLiveSessions.title,
   description: batchLiveSessions.description,
   meetingUrl: batchLiveSessions.meetingUrl,
+  deliveryMode: batchLiveSessions.deliveryMode,
+  zoomHostUser: batchLiveSessions.zoomHostUser,
+  attendanceThresholdPercent: batchLiveSessions.attendanceThresholdPercent,
   joiningInstructions: batchLiveSessions.joiningInstructions,
   recurrenceDays: batchLiveSessions.recurrenceDays,
   startTime: batchLiveSessions.startTime,
@@ -39,31 +49,28 @@ const columns = {
   isPublished: batchLiveSessions.isPublished
 };
 
-// Only pasted-link sessions for now: a Zoom-managed session has no shared join link, and tutors host it from their own
-// Zoom app. Tutors see Zoom-managed sessions once the attendance views arrive (live-attendance plan, Phase 3).
-const manualLinkOnly = eq(batchLiveSessions.deliveryMode, 'manual_link');
-// bls_delivery_fields_chk guarantees a meeting_url on every manual_link session.
-const withLink = <T extends { meetingUrl: string | null }>(rows: T[]) => rows.map((r) => ({ ...r, meetingUrl: r.meetingUrl as string }));
+const typed = <T extends { deliveryMode: string }>(rows: T[]) =>
+  rows.map((r) => ({ ...r, deliveryMode: r.deliveryMode === 'zoom_managed' ? ('zoom_managed' as const) : ('manual_link' as const) }));
 
 /** Every session of one batch, published or not. */
 export async function getBatchLiveSessions(client: DbClient, scope: AcademicScope, batchId: string): Promise<TutorLiveSession[]> {
   if (!isBatchInScope(scope, batchId)) return [];
-  return withLink(
+  return typed(
     await client
       .select(columns)
       .from(batchLiveSessions)
-      .where(and(eq(batchLiveSessions.batchId, batchId), manualLinkOnly))
+      .where(eq(batchLiveSessions.batchId, batchId))
       .orderBy(asc(batchLiveSessions.sortOrder), asc(batchLiveSessions.createdAt))
   );
 }
 
 /** Published sessions across the scope (for the overview's "next class"). */
 export async function getPublishedLiveSessions(client: DbClient, scope: AcademicScope): Promise<TutorLiveSession[]> {
-  return withLink(
+  return typed(
     await client
       .select(columns)
       .from(batchLiveSessions)
-      .where(and(inScope(batchLiveSessions.batchId, scope), eq(batchLiveSessions.isPublished, true), manualLinkOnly))
+      .where(and(inScope(batchLiveSessions.batchId, scope), eq(batchLiveSessions.isPublished, true)))
       .orderBy(asc(batchLiveSessions.sortOrder), asc(batchLiveSessions.createdAt))
   );
 }

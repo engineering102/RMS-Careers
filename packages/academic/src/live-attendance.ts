@@ -152,3 +152,32 @@ export function validateOverrideReason(reason: string): string | null {
   const trimmed = reason.trim();
   return trimmed.length >= 3 && trimmed.length <= 500 ? trimmed : null;
 }
+
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const IST_OFFSET_MS = 330 * 60_000;
+
+/** 'Mon, 14 Dec 2026' for an IST calendar date ('YYYY-MM-DD'); independent of the server's locale and time zone. */
+export function formatClassDate(date: string): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  return `${WEEKDAYS[d.getUTCDay()]}, ${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+}
+
+/** '19:02' in IST, or '–'. */
+export function formatIstClock(instant: Date | null): string {
+  if (!instant) return '–';
+  return new Date(instant.getTime() + IST_OFFSET_MS).toISOString().slice(11, 16);
+}
+
+/** True once the class on `classDate` (starting `startTime` IST, lasting `durationMinutes`) has ended at `now`. */
+export function classHasEnded(classDate: string, startTime: string, durationMinutes: number, now: Date): boolean {
+  return classStartOf(classDate, startTime).getTime() + durationMinutes * 60_000 <= now.getTime();
+}
+
+/** Plain label for an occurrence's attendance state, shared by the admin and tutor views. */
+export function classStateLabel(status: string, ended: boolean): string {
+  if (status === 'held') return 'Held';
+  if (status === 'cancelled') return 'Cancelled';
+  if (status === 'no_data') return 'Not held on Zoom';
+  return ended ? 'Waiting for Zoom' : 'Upcoming';
+}

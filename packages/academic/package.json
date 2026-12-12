@@ -90,6 +90,11 @@
       "types": "./src/tutor/live.ts",
       "import": "./src/tutor/live.ts",
       "default": "./src/tutor/live.ts"
+    },
+    "./tutor/attendance": {
+      "types": "./src/tutor/attendance.ts",
+      "import": "./src/tutor/attendance.ts",
+      "default": "./src/tutor/attendance.ts"
     }
   },
   "scripts": {

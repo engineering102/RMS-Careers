@@ -12,7 +12,7 @@ import { formatClassDate } from '@/lib/live/format';
 import { PageHeader } from '@/components/ui/page-header';
 import { Badge } from '@/components/ui/badge';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
-import { ExportAttendanceButton, RefetchClassButton } from './attendance-buttons';
+import { ExportAttendanceButton, ImportClassCsvButton, RefetchClassButton } from './attendance-buttons';
 
 export const metadata = { title: 'Live attendance | Academy Control Plane' };
 export const dynamic = 'force-dynamic';
@@ -131,6 +131,9 @@ export default async function SessionAttendancePage(props: { params: Promise<{ b
                             <Link href={`${base}/${c.occurrenceId}`} className="inline-flex h-8 items-center rounded-md px-3 text-sm font-medium text-primary hover:bg-primary/10">
                               View
                             </Link>
+                          )}
+                          {c.status !== 'cancelled' && ended(c) && (
+                            <ImportClassCsvButton batchId={batchId} sessionId={sessionId} occurrenceId={c.occurrenceId} />
                           )}
                           {c.status !== 'cancelled' && ended(c) && client && (
                             <RefetchClassButton
