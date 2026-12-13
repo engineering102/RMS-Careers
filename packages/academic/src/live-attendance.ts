@@ -77,6 +77,8 @@ export function ticketsForClass(tickets: readonly TicketAtClass[], classStart: D
 export interface ParticipantSegment {
   registrantId: string | null;
   email: string | null;
+  /** Display name from Zoom, used only to describe an unmatched participant. */
+  name?: string | null;
   joinTime: string;
   leaveTime: string;
 }
@@ -90,9 +92,20 @@ export interface ComputedAttendance {
   status: 'present' | 'absent';
 }
 
+/** A person in the report who matched no ticket of ours (plan D-9), with their time in the class. */
+export interface UnmatchedParticipant {
+  /** Stable within a class: email, else registrant id, else display name, else the first visit's times. */
+  key: string;
+  displayName: string;
+  email: string | null;
+  minutes: number;
+  firstJoinAt: Date;
+  lastLeaveAt: Date;
+}
+
 /**
  * One row per counted student for one class, from the Zoom participant segments matched on registrant id. Also
- * reports how many people attended without a ticket of ours (the host, identified by email, is not counted).
+ * lists the people who attended without a ticket of ours (the host, identified by email, is left out).
  */
 export function computeClassAttendance(input: {
   tickets: readonly TicketAtClass[];
@@ -101,13 +114,13 @@ export function computeClassAttendance(input: {
   durationMinutes: number;
   thresholdPercent: number;
   hostEmail: string | null;
-}): { rows: ComputedAttendance[]; unmatchedParticipants: number } {
+}): { rows: ComputedAttendance[]; unmatchedParticipants: number; unmatched: UnmatchedParticipant[] } {
   const { classStart, durationMinutes, thresholdPercent } = input;
   const classEnd = new Date(classStart.getTime() + durationMinutes * 60_000);
   const counted = ticketsForClass(input.tickets, classStart, classEnd);
   const knownRegistrants = new Set(input.tickets.map((t) => t.zoomRegistrantId));
   const byRegistrant = new Map<string, Segment[]>();
-  const unmatched = new Set<string>();
+  const unmatched = new Map<string, { displayName: string; email: string | null; segments: Segment[] }>();
   const host = input.hostEmail?.trim().toLowerCase() || null;
 
   for (const s of input.segments) {
@@ -118,7 +131,18 @@ export function computeClassAttendance(input: {
       list.push(segment);
       byRegistrant.set(s.registrantId, list);
     } else if (!(host && s.email?.trim().toLowerCase() === host)) {
-      unmatched.add(s.registrantId ?? s.email?.toLowerCase() ?? `${s.joinTime}|${s.leaveTime}`);
+      const email = s.email?.trim().toLowerCase() || null;
+      const name = s.name?.trim() || null;
+      const key = email
+        ? `e:${email}`
+        : s.registrantId
+          ? `r:${s.registrantId}`
+          : name
+            ? `n:${name.toLowerCase()}`
+            : `t:${segment.joinTime.toISOString()}|${segment.leaveTime.toISOString()}`;
+      const entry = unmatched.get(key) ?? { displayName: name ?? email ?? 'Unknown participant', email, segments: [] };
+      entry.segments.push(segment);
+      unmatched.set(key, entry);
     }
   }
 
@@ -136,7 +160,15 @@ export function computeClassAttendance(input: {
       status: statusFromMinutes(minutesAttended, durationMinutes, thresholdPercent)
     };
   });
-  return { rows, unmatchedParticipants: unmatched.size };
+  const unmatchedList = [...unmatched.entries()].map(([key, u]) => ({
+    key,
+    displayName: u.displayName,
+    email: u.email,
+    minutes: attendedMinutes(u.segments, classStart, durationMinutes),
+    firstJoinAt: new Date(Math.min(...u.segments.map((s) => s.joinTime.getTime()))),
+    lastLeaveAt: new Date(Math.max(...u.segments.map((s) => s.leaveTime.getTime())))
+  }));
+  return { rows, unmatchedParticipants: unmatchedList.length, unmatched: unmatchedList };
 }
 
 /** Attendance % for one student, or null when no class counts yet. */

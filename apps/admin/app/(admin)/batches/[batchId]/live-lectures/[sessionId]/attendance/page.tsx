@@ -4,7 +4,14 @@ import { ArrowLeft } from 'lucide-react';
 import { describeSchedule, istDateOf } from '@rms/academic/live-sessions';
 import { attendancePercent, classStartOf } from '@rms/academic/live-attendance';
 import { requireAdminSession } from '@/lib/authz';
-import { getBatchById, getBatchLiveSession, getSessionAttendance, zoomAttendanceStore, type ClassSummary } from '@/lib/db/queries';
+import {
+  countPendingUnmatched,
+  getBatchById,
+  getBatchLiveSession,
+  getSessionAttendance,
+  zoomAttendanceStore,
+  type ClassSummary
+} from '@/lib/db/queries';
 import { getZoomClient } from '@/lib/zoom/client';
 import { runAttendanceSync } from '@/lib/zoom/attendance-sync';
 import { zoomMessage } from '@/lib/zoom/messages';
@@ -47,7 +54,10 @@ export default async function SessionAttendancePage(props: { params: Promise<{ b
       // The page still shows what is stored.
     }
   }
-  const { classes, students } = await getSessionAttendance(batchId, sessionId, istDateOf(now));
+  const [{ classes, students }, pendingUnmatched] = await Promise.all([
+    getSessionAttendance(batchId, sessionId, istDateOf(now)),
+    countPendingUnmatched(sessionId)
+  ]);
   const ended = (c: ClassSummary) => classStartOf(c.classDate, session.startTime).getTime() + session.durationMinutes * 60_000 <= now.getTime();
   const held = classes.filter((c) => c.status === 'held');
   const percents = students.map((s) => attendancePercent(s.statuses)).filter((p): p is number => p !== null);
@@ -117,6 +127,11 @@ export default async function SessionAttendancePage(props: { params: Promise<{ b
                         <Badge variant={state.variant}>{state.label}</Badge>
                         {c.syncError && c.status === 'scheduled' && (
                           <p className="mt-1 max-w-xs text-xs text-muted-foreground">{zoomMessage(c.syncError)}</p>
+                        )}
+                        {(pendingUnmatched.get(c.occurrenceId) ?? 0) > 0 && (
+                          <p className="mt-1 text-xs text-muted-foreground">
+                            {pendingUnmatched.get(c.occurrenceId)} not matched to a student
+                          </p>
                         )}
                         {c.status === 'held' && c.thresholdPercent !== null && c.thresholdPercent !== session.attendanceThresholdPercent && (
                           <p className="mt-1 text-xs text-muted-foreground">Counted at {c.thresholdPercent}%</p>

@@ -86,7 +86,7 @@ export async function syncClassAttendance(ctx: OccurrenceContext, deps: Attendan
     }
 
     const thresholdPercent = ctx.occurrenceThreshold ?? ctx.sessionThreshold;
-    const { rows } = computeClassAttendance({
+    const { rows, unmatched } = computeClassAttendance({
       tickets: await deps.store.listSeriesTickets(ctx.seriesId),
       segments,
       classStart: start,
@@ -95,6 +95,7 @@ export async function syncClassAttendance(ctx: OccurrenceContext, deps: Attendan
       hostEmail: ctx.zoomHostUser
     });
     await deps.store.saveClassAttendance(ctx.id, rows, 'zoom');
+    await deps.store.saveUnmatchedParticipants(ctx.id, unmatched, 'zoom');
     await deps.store.markOccurrence(ctx.id, { status: 'held', thresholdPercent, syncError: null });
     return 'held';
   } catch (error) {
@@ -146,6 +147,7 @@ export async function runAttendanceSync(deps: AttendanceDeps, sessionId?: string
 
 export interface CsvImportParticipant {
   email: string | null;
+  name?: string | null;
   joinTime: string;
   leaveTime: string;
 }
@@ -184,11 +186,12 @@ export async function importClassAttendanceCsv(
   ]);
   const registrantByEmail = new Map(emails.map((e) => [e.email, e.zoomRegistrantId]));
   const thresholdPercent = ctx.occurrenceThreshold ?? ctx.sessionThreshold;
-  const { rows, unmatchedParticipants } = computeClassAttendance({
+  const { rows, unmatched } = computeClassAttendance({
     tickets,
     segments: participants.map((p) => ({
       registrantId: (p.email && registrantByEmail.get(p.email)) || null,
       email: p.email,
+      name: p.name ?? null,
       joinTime: p.joinTime,
       leaveTime: p.leaveTime
     })),
@@ -198,6 +201,7 @@ export async function importClassAttendanceCsv(
     hostEmail: ctx.zoomHostUser
   });
   await deps.store.saveClassAttendance(ctx.id, rows, 'csv');
+  await deps.store.saveUnmatchedParticipants(ctx.id, unmatched, 'csv');
   await deps.store.markOccurrence(ctx.id, { status: 'held', thresholdPercent, syncError: null });
-  return { ok: true, students: rows.length, joined: rows.filter((r) => r.minutesAttended > 0).length, unmatched: unmatchedParticipants };
+  return { ok: true, students: rows.length, joined: rows.filter((r) => r.minutesAttended > 0).length, unmatched: unmatched.length };
 }

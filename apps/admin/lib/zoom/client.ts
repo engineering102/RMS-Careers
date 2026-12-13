@@ -60,6 +60,8 @@ export interface ZoomPastInstance {
 export interface ZoomParticipantSegment {
   registrantId: string | null;
   email: string | null;
+  /** Zoom display name; kept only for people who match no registration (unmatched list, plan D-9). */
+  name?: string | null;
   joinTime: string;
   leaveTime: string;
 }
@@ -201,13 +203,19 @@ export function createZoomClient(credentials: ZoomCredentials, fetchImpl: FetchL
       do {
         const query = `page_size=300${pageToken ? `&next_page_token=${enc(pageToken)}` : ''}`;
         const r = await call<{
-          participants?: Array<{ registrant_id?: string; user_email?: string; join_time?: string; leave_time?: string }>;
+          participants?: Array<{ registrant_id?: string; user_email?: string; name?: string; join_time?: string; leave_time?: string }>;
           next_page_token?: string;
         }>('GET', `/past_meetings/${encodeMeetingUuid(instanceUuid)}/participants?${query}`);
         calls++;
         for (const p of r.participants ?? []) {
           if (!p.join_time || !p.leave_time) continue;
-          segments.push({ registrantId: p.registrant_id || null, email: p.user_email || null, joinTime: p.join_time, leaveTime: p.leave_time });
+          segments.push({
+            registrantId: p.registrant_id || null,
+            email: p.user_email || null,
+            name: p.name?.trim().slice(0, 200) || null,
+            joinTime: p.join_time,
+            leaveTime: p.leave_time
+          });
         }
         pageToken = r.next_page_token ?? '';
       } while (pageToken && calls < MAX_PARTICIPANT_PAGES);

@@ -14,9 +14,9 @@ const sql = readFileSync(path.join(drizzleDir, `${TAG}.sql`), 'utf8');
 const statements = splitStatements(sql);
 
 describe('migration journal', () => {
-  it('ends with 0007, after 0006', () => {
-    expect(journal.entries.at(-1)?.tag).toBe(TAG);
-    expect(journal.entries.at(-2)?.tag).toBe('0006_tutor_review_attribution_live_sessions');
+  it('has 0007 at index 7, after 0006', () => {
+    expect(journal.entries[7]?.tag).toBe(TAG);
+    expect(journal.entries[6]?.tag).toBe('0006_tutor_review_attribution_live_sessions');
   });
 });
 

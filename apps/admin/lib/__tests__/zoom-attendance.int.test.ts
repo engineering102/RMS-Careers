@@ -12,7 +12,10 @@ import {
   getClassAttendance,
   overrideAttendance,
   reapplyThreshold,
-  listAttendanceForExport
+  listAttendanceForExport,
+  listUnmatchedParticipants,
+  countPendingUnmatched,
+  resolveUnmatchedParticipant
 } from '../db/queries/zoom-attendance';
 import { syncZoomSession } from '../zoom/live-sync';
 import { importClassAttendanceCsv, runAttendanceSync, syncClassAttendance } from '../zoom/attendance-sync';
@@ -204,5 +207,70 @@ describe('Live attendance on the test database', { timeout: 90000 }, () => {
     expect(await rowOf(missed.id, studentIds[2])).toMatchObject({ minutesAttended: 50, status: 'present', source: 'csv' });
     expect(await rowOf(missed.id, studentIds[0])).toMatchObject({ minutesAttended: 10, status: 'absent', source: 'csv' });
   });
-});
 
+  it('lists people who matched nobody, and an admin assigns one to a student (kept when imported again)', async () => {
+    const missed = await occurrenceOn('2026-12-14');
+    const listed = await listUnmatchedParticipants(batchId, sessionId, missed.id);
+    expect(listed).toHaveLength(1);
+    expect(listed[0]).toMatchObject({ email: 'someone-else@example.test', minutes: 60, source: 'csv', status: 'pending', assignedStudentName: null });
+    expect((await countPendingUnmatched(sessionId)).get(missed.id)).toBe(1);
+    expect(await listUnmatchedParticipants(batchId, sessionId, '00000000-0000-4000-8000-000000000000')).toEqual([]);
+
+    const otherBatch = '00000000-0000-4000-8000-000000000001';
+    const assign = { kind: 'assign' as const, studentId: studentIds[0] };
+    expect(await resolveUnmatchedParticipant(otherBatch, sessionId, missed.id, listed[0].id, assign, adminId)).toEqual({ ok: false, code: 'not_found' });
+    expect(await resolveUnmatchedParticipant(batchId, sessionId, missed.id, listed[0].id, { kind: 'assign', studentId: 999999999 }, adminId)).toEqual({
+      ok: false,
+      code: 'student_not_in_class'
+    });
+
+    // Student 1 had 10 minutes of their own; with the 60 unmatched minutes they are capped at the 60-minute class.
+    expect(await resolveUnmatchedParticipant(batchId, sessionId, missed.id, listed[0].id, assign, adminId)).toEqual({ ok: true, status: 'present' });
+    expect(await rowOf(missed.id, studentIds[0])).toMatchObject({
+      minutesAttended: 60,
+      status: 'present',
+      source: 'manual',
+      overriddenByUserId: adminId
+    });
+    expect(await resolveUnmatchedParticipant(batchId, sessionId, missed.id, listed[0].id, assign, adminId)).toEqual({ ok: false, code: 'already_resolved' });
+    expect(await listUnmatchedParticipants(batchId, sessionId, missed.id)).toMatchObject([{ status: 'assigned', assignedStudentName: 'Attendance Student 1' }]);
+    expect((await countPendingUnmatched(sessionId)).get(missed.id)).toBeUndefined();
+
+    // Importing the same file again keeps the decision and the added minutes.
+    const ctx = await zoomAttendanceStore.getOccurrenceContext(missed.id);
+    const again = await importClassAttendanceCsv(
+      ctx!,
+      [
+        { email: email(1), joinTime: '2026-12-14T13:30:00Z', leaveTime: '2026-12-14T13:40:00Z' },
+        { email: 'someone-else@example.test', joinTime: '2026-12-14T13:30:00Z', leaveTime: '2026-12-14T14:30:00Z' }
+      ],
+      { store: zoomAttendanceStore, now: new Date('2026-12-16T10:00:00Z') }
+    );
+    expect(again).toMatchObject({ ok: true, unmatched: 1 });
+    expect(await rowOf(missed.id, studentIds[0])).toMatchObject({ minutesAttended: 60, status: 'present', source: 'manual' });
+    expect(await listUnmatchedParticipants(batchId, sessionId, missed.id)).toMatchObject([{ status: 'assigned' }]);
+  });
+
+  it('lists a nameless-email guest from a Zoom fetch, which can be ignored and put back', async () => {
+    participants = [
+      ...participants,
+      { registrantId: null, email: null, name: 'Guest Phone', joinTime: '2026-12-15T13:35:00Z', leaveTime: '2026-12-15T14:05:00Z' },
+      { registrantId: null, email: null, name: 'Guest Phone', joinTime: '2026-12-15T14:10:00Z', leaveTime: '2026-12-15T14:20:00Z' }
+    ];
+    const held = await occurrenceOn('2026-12-15');
+    const ctx = await zoomAttendanceStore.getOccurrenceContext(held.id);
+    expect(await syncClassAttendance(ctx!, { client, store: zoomAttendanceStore, now: new Date('2026-12-15T17:00:00Z'), budget: { calls: 5 } })).toBe('held');
+    const [guest] = await listUnmatchedParticipants(batchId, sessionId, held.id);
+    expect(guest).toMatchObject({ displayName: 'Guest Phone', email: null, minutes: 40, source: 'zoom', status: 'pending' });
+
+    expect(await resolveUnmatchedParticipant(batchId, sessionId, held.id, guest.id, { kind: 'restore' }, adminId)).toEqual({ ok: false, code: 'already_resolved' });
+    expect(await resolveUnmatchedParticipant(batchId, sessionId, held.id, guest.id, { kind: 'ignore' }, adminId)).toEqual({ ok: true });
+    expect(await resolveUnmatchedParticipant(batchId, sessionId, held.id, guest.id, { kind: 'ignore' }, adminId)).toEqual({ ok: false, code: 'already_resolved' });
+    expect(await listUnmatchedParticipants(batchId, sessionId, held.id)).toMatchObject([{ status: 'ignored' }]);
+    // Fetching again does not bring an ignored person back.
+    expect(await syncClassAttendance(ctx!, { client, store: zoomAttendanceStore, now: new Date('2026-12-15T18:00:00Z'), budget: { calls: 5 } })).toBe('held');
+    expect(await listUnmatchedParticipants(batchId, sessionId, held.id)).toMatchObject([{ status: 'ignored' }]);
+    expect(await resolveUnmatchedParticipant(batchId, sessionId, held.id, guest.id, { kind: 'restore' }, adminId)).toEqual({ ok: true });
+    expect(await listUnmatchedParticipants(batchId, sessionId, held.id)).toMatchObject([{ status: 'pending' }]);
+  });
+});

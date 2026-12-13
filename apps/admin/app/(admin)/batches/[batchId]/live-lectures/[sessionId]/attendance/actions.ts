@@ -8,6 +8,7 @@ import {
   getBatchLiveSession,
   listAttendanceForExport,
   overrideAttendance,
+  resolveUnmatchedParticipant,
   zoomAttendanceStore
 } from '@/lib/db/queries';
 import { attendanceCsv } from '@/lib/live/attendance-csv';
@@ -143,7 +144,7 @@ export async function importAttendanceCsvAction(
     if (!outcome.ok) return { success: false, error: CSV_ERRORS[outcome.code] };
     revalidate(batchId, sessionId);
     const notes = [
-      outcome.unmatched > 0 ? `${outcome.unmatched} ${outcome.unmatched === 1 ? 'person' : 'people'} in the file matched no registered student` : null,
+      outcome.unmatched > 0 ? `${outcome.unmatched} ${outcome.unmatched === 1 ? 'person' : 'people'} in the file matched no registered student (listed on the class page to assign or ignore)` : null,
       parsed.skippedRows > 0 ? `${parsed.skippedRows} ${parsed.skippedRows === 1 ? 'row was' : 'rows were'} skipped (no readable times)` : null
     ].filter(Boolean);
     return {
@@ -152,5 +153,42 @@ export async function importAttendanceCsvAction(
     };
   } catch {
     return { success: false, error: 'Importing the file failed.' };
+  }
+}
+
+const unmatchedSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('assign'), studentId: z.number().int().positive() }),
+  z.object({ kind: z.literal('ignore') }),
+  z.object({ kind: z.literal('restore') })
+]);
+
+const UNMATCHED_ERRORS = {
+  not_found: 'That participant is no longer listed for this class.',
+  already_resolved: 'Someone already dealt with this participant. Reload the page to see what was done.',
+  student_not_in_class: 'That student had no Zoom registration for this class.'
+} as const;
+
+/** Unmatched participant (plan D-9): assign to a registered student of the class, ignore, or put an ignored one back. */
+export async function resolveUnmatchedAction(
+  batchId: string,
+  sessionId: string,
+  occurrenceId: string,
+  unmatchedId: string,
+  decision: { kind: string; studentId?: number }
+): Promise<Result<{ status?: string }>> {
+  const authz = await requireAdmin();
+  if (!authz.ok) return { success: false, error: authz.error };
+  const parsed = unmatchedSchema.safeParse(decision);
+  if (!parsed.success) return { success: false, error: 'Choose a student.' };
+  try {
+    if (!(await zoomSession(batchId, sessionId)) || !uuid.safeParse(occurrenceId).success || !uuid.safeParse(unmatchedId).success) {
+      return { success: false, error: 'Class not found.' };
+    }
+    const result = await resolveUnmatchedParticipant(batchId, sessionId, occurrenceId, unmatchedId, parsed.data, authz.userId);
+    if (!result.ok) return { success: false, error: UNMATCHED_ERRORS[result.code] };
+    revalidate(batchId, sessionId);
+    return { success: true, data: { status: result.status } };
+  } catch {
+    return { success: false, error: 'Saving failed.' };
   }
 }

@@ -769,6 +769,39 @@ export const liveAttendance = pgTable(
   })
 );
 
+/**
+ * People in a class's Zoom report (API or CSV) who matched no registration of ours (live-attendance plan D-9): listed
+ * for an admin to assign to a student or ignore; never counted on their own. Migration 0008. CHECK constraints
+ * (status, source, minutes) live in the migration SQL.
+ */
+export const liveUnmatchedParticipants = pgTable(
+  'live_unmatched_participants',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    occurrenceId: uuid('occurrence_id')
+      .notNull()
+      .references(() => liveSessionOccurrences.id, { onDelete: 'cascade' }),
+    // Stable per class: the Zoom registrant id, else the lower-cased email, else display name + first join.
+    participantKey: text('participant_key').notNull(),
+    displayName: text('display_name').notNull(),
+    email: text('email'),
+    minutes: integer('minutes').notNull().default(0),
+    firstJoinAt: timestamp('first_join_at', { withTimezone: true }),
+    lastLeaveAt: timestamp('last_leave_at', { withTimezone: true }),
+    // 'zoom' | 'csv'
+    source: varchar('source', { length: 16 }).notNull(),
+    // 'pending' | 'assigned' | 'ignored'
+    status: varchar('status', { length: 16 }).notNull().default('pending'),
+    assignedStudentId: integer('assigned_student_id').references(() => students.id, { onDelete: 'set null' }),
+    resolvedByUserId: uuid('resolved_by_user_id').references(() => users.id, { onDelete: 'set null' }),
+    resolvedAt: timestamp('resolved_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow()
+  },
+  (table) => ({
+    occurrenceKeyUnique: uniqueIndex('live_unmatched_occurrence_key_uq').on(table.occurrenceId, table.participantKey)
+  })
+);
+
 // ==========================================
 // 7. RELATIONS
 // ==========================================

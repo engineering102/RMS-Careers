@@ -106,6 +106,32 @@ describe('computeClassAttendance', () => {
     ]);
     expect(unmatchedParticipants).toBe(1);
   });
+
+  it('lists each unmatched person once, by email, then registrant id, then name, with clipped minutes', () => {
+    const { unmatched } = computeClassAttendance({
+      tickets: [ticket(1)],
+      segments: [
+        { registrantId: null, email: 'Guest@X.test', name: 'Guest', joinTime: '2026-12-14T13:20:00Z', leaveTime: '2026-12-14T13:50:00Z' },
+        { registrantId: null, email: 'guest@x.test', name: 'Guest (phone)', joinTime: '2026-12-14T14:00:00Z', leaveTime: '2026-12-14T14:10:00Z' },
+        { registrantId: 'stale', email: null, name: 'Old ticket', joinTime: '2026-12-14T13:30:00Z', leaveTime: '2026-12-14T13:35:00Z' },
+        { registrantId: null, email: null, name: ' Tablet ', joinTime: '2026-12-14T13:30:00Z', leaveTime: '2026-12-14T13:40:00Z' },
+        { registrantId: null, email: null, joinTime: '2026-12-14T13:45:00Z', leaveTime: '2026-12-14T13:46:00Z' },
+        { registrantId: null, email: 'host@rms.test', name: 'Host', joinTime: '2026-12-14T13:20:00Z', leaveTime: '2026-12-14T14:40:00Z' }
+      ],
+      classStart: START,
+      durationMinutes: 60,
+      thresholdPercent: 60,
+      hostEmail: 'host@rms.test'
+    });
+    expect(unmatched.map((u) => [u.key, u.displayName, u.email, u.minutes])).toEqual([
+      ['e:guest@x.test', 'Guest', 'guest@x.test', 30], // 19:00–19:20 (clipped) + 19:30–19:40
+      ['r:stale', 'Old ticket', null, 5],
+      ['n:tablet', 'Tablet', null, 10],
+      ['t:2026-12-14T13:45:00.000Z|2026-12-14T13:46:00.000Z', 'Unknown participant', null, 1]
+    ]);
+    expect(unmatched[0].firstJoinAt).toEqual(at('13:20'));
+    expect(unmatched[0].lastLeaveAt).toEqual(at('14:10'));
+  });
 });
 
 describe('attendancePercent and override reasons', () => {

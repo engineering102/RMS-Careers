@@ -36,17 +36,17 @@ describe('parseZoomTime', () => {
 });
 
 describe('parseZoomParticipantsCsv', () => {
-  it('finds the participant table under the summary block and keeps only email and times', () => {
+  it('finds the participant table under the summary block and keeps only name, email and times', () => {
     const result = parseZoomParticipantsCsv(EXPORT);
     expect(result).toEqual({
       ok: true,
       skippedRows: 1,
       participants: [
-        { email: 'host@rms.test', joinTime: '2026-12-15T13:28:10.000Z', leaveTime: '2026-12-15T14:35:00.000Z' },
-        { email: 'ravi@example.test', joinTime: '2026-12-15T13:32:00.000Z', leaveTime: '2026-12-15T14:10:00.000Z' },
-        { email: 'ravi@example.test', joinTime: '2026-12-15T14:15:00.000Z', leaveTime: '2026-12-15T14:40:00.000Z' },
-        { email: 'asha@example.test', joinTime: '2026-12-15T13:30:00.000Z', leaveTime: '2026-12-15T13:50:00.000Z' },
-        { email: null, joinTime: '2026-12-15T13:40:00.000Z', leaveTime: '2026-12-15T14:00:00.000Z' }
+        { email: 'host@rms.test', name: 'Host', joinTime: '2026-12-15T13:28:10.000Z', leaveTime: '2026-12-15T14:35:00.000Z' },
+        { email: 'ravi@example.test', name: 'Ravi, K', joinTime: '2026-12-15T13:32:00.000Z', leaveTime: '2026-12-15T14:10:00.000Z' },
+        { email: 'ravi@example.test', name: 'Ravi K', joinTime: '2026-12-15T14:15:00.000Z', leaveTime: '2026-12-15T14:40:00.000Z' },
+        { email: 'asha@example.test', name: 'Asha', joinTime: '2026-12-15T13:30:00.000Z', leaveTime: '2026-12-15T13:50:00.000Z' },
+        { email: null, name: 'Guest', joinTime: '2026-12-15T13:40:00.000Z', leaveTime: '2026-12-15T14:00:00.000Z' }
       ]
     });
   });
@@ -86,6 +86,7 @@ describe('importClassAttendanceCsv', () => {
   function fakeStore() {
     const saved: unknown[] = [];
     const marks: unknown[] = [];
+    const unmatched: unknown[] = [];
     const store = {
       listSeriesTickets: vi.fn(async () => tickets),
       listSeriesTicketEmails: vi.fn(async () => [
@@ -96,19 +97,37 @@ describe('importClassAttendanceCsv', () => {
       saveClassAttendance: vi.fn(async (_id: string, rows: unknown, source: string) => {
         saved.push({ rows, source });
       }),
+      saveUnmatchedParticipants: vi.fn(async (_id: string, people: unknown, source: string) => {
+        unmatched.push({ people, source });
+      }),
       markOccurrence: vi.fn(async (_id: string, result: unknown) => {
         marks.push(result);
       })
     };
-    return { store: store as unknown as ZoomAttendanceStore, saved, marks };
+    return { store: store as unknown as ZoomAttendanceStore, saved, marks, unmatched };
   }
   const AFTER = new Date('2026-12-15T15:00:00Z');
   const parsed = parseZoomParticipantsCsv(EXPORT);
   const participants = parsed.ok ? parsed.participants : [];
 
   it('matches rows by registered email, merges a student’s two visits, and saves as csv', async () => {
-    const { store, saved, marks } = fakeStore();
+    const { store, saved, marks, unmatched } = fakeStore();
     expect(await importClassAttendanceCsv(ctx, participants, { store, now: AFTER })).toEqual({ ok: true, students: 3, joined: 2, unmatched: 1 });
+    expect(unmatched).toEqual([
+      {
+        source: 'csv',
+        people: [
+          {
+            key: 'n:guest',
+            displayName: 'Guest',
+            email: null,
+            minutes: 20,
+            firstJoinAt: new Date('2026-12-15T13:40:00Z'),
+            lastLeaveAt: new Date('2026-12-15T14:00:00Z')
+          }
+        ]
+      }
+    ]);
     const { rows, source } = saved[0] as { rows: Array<{ studentId: number; minutesAttended: number; status: string }>; source: string };
     expect(source).toBe('csv');
     expect(rows.map((r) => [r.studentId, r.minutesAttended, r.status])).toEqual([
