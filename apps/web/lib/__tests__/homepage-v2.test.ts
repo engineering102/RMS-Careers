@@ -35,6 +35,8 @@ describe('Homepage (2026-12 redesign)', () => {
     expect(tourContent.steps.map((s) => s.id)).toEqual(['overview', 'curriculum', 'dsa', 'live', 'report']);
     for (const step of tourContent.steps) {
       expect(existsSync(path.join(webRoot, 'public', step.screen.src))).toBe(true);
+      expect(existsSync(path.join(webRoot, 'public', step.screen.phoneSrc))).toBe(true);
+      expect(step.short.length).toBeLessThanOrEqual(14);
       expect(step.screen.alt.length).toBeGreaterThan(20);
     }
     expect(tourContent.note).toMatch(/demo data/);

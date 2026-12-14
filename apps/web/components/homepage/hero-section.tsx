@@ -1,6 +1,8 @@
 import Link from 'next/link';
 import { ArrowRight } from 'lucide-react';
 import { heroContent } from '@/lib/data/homepage-content';
+import { HeroTilt } from './hero-tilt';
+import { PhoneFrame } from './phone-frame';
 import { ScreenFrame } from './screen-frame';
 
 export function HeroSection() {
@@ -28,11 +30,22 @@ export function HeroSection() {
         </div>
       </div>
 
-      {/* The screenshot straddles the paper and the dark tour band that follows. */}
-      <div className="relative mt-14 sm:mt-20">
+      {/* The screen straddles the paper and the dark tour band that follows. */}
+      <div className="relative mt-12 sm:mt-20">
         <div aria-hidden className="absolute inset-x-0 bottom-0 top-1/2 bg-[hsl(var(--ink))]" />
-        <div className="container relative mx-auto max-w-6xl [perspective:1800px]">
-          <ScreenFrame screen={screen} priority sizes="(min-width: 1200px) 1152px, 100vw" className="hero-settle" />
+
+        {/* Phones: the portal as students see it on their own phone. */}
+        <div className="container relative mx-auto md:hidden">
+          <PhoneFrame src={screen.phoneSrc} alt={screen.alt} sizes="270px" className="mx-auto w-[min(66vw,270px)]" />
+        </div>
+
+        {/* md and up: the desktop screen settles flat on scroll and leans toward the cursor. */}
+        <div className="container relative mx-auto hidden max-w-6xl [perspective:1800px] md:block">
+          <div className="hero-settle [transform-style:preserve-3d]">
+            <HeroTilt>
+              <ScreenFrame screen={screen} sizes="(min-width: 1200px) 1152px, 100vw" />
+            </HeroTilt>
+          </div>
         </div>
       </div>
     </section>
