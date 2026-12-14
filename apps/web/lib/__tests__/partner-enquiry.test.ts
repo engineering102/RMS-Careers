@@ -24,7 +24,6 @@ const valid = {
   email: 'Asha.Rao@College.edu.in',
   mobile: '+91 98765 43210',
   institutionName: 'Example Institute of Technology',
-  institutionType: formConfig.institutionTypes[0],
   city: 'Hyderabad',
   state: 'Telangana',
   website: 'https://example.edu.in',
@@ -67,10 +66,10 @@ describe('submitPartnerEnquiry', () => {
   });
 
   it('rejects invalid input with field errors and sends nothing', async () => {
-    const result = await submitPartnerEnquiry({ ...valid, email: 'not-an-email', institutionType: 'Hacked', consent: false });
+    const result = await submitPartnerEnquiry({ ...valid, email: 'not-an-email', timeline: 'Hacked', consent: false });
     expect(result).toMatchObject({ success: false, code: 'invalid' });
     if (!result.success) {
-      expect(Object.keys(result.fieldErrors ?? {})).toEqual(expect.arrayContaining(['email', 'institutionType', 'consent']));
+      expect(Object.keys(result.fieldErrors ?? {})).toEqual(expect.arrayContaining(['email', 'timeline', 'consent']));
     }
     expect(fetchMock).not.toHaveBeenCalled();
   });

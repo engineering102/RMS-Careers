@@ -1,70 +1,25 @@
-import { Sparkles, ArrowRight, CheckCircle2 } from 'lucide-react';
-import { coreJourneyContent } from '@/lib/data/homepage-content';
+import { journeyContent } from '@/lib/data/homepage-content';
+import { Section } from './section';
 
+/** Five stages on a vertical rail. The dark rail draws down as the list is read (CSS scroll timeline). */
 export function JourneySection() {
   return (
-    <section className="py-16 md:py-24 border-b border-border/70 bg-muted/20" id="journey">
-      <div className="container mx-auto px-4 sm:px-6 max-w-7xl">
-        {/* Section Header */}
-        <div className="text-center max-w-3xl mx-auto mb-14 md:mb-20 space-y-3">
-          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 text-primary text-xs font-semibold uppercase tracking-wider">
-            <Sparkles className="h-3.5 w-3.5" />
-            <span>{coreJourneyContent.eyebrow}</span>
-          </div>
-          <h2 className="text-2xl sm:text-3xl md:text-4xl font-extrabold tracking-tight text-foreground">
-            {coreJourneyContent.headline}
-          </h2>
-          <p className="text-sm sm:text-base text-muted-foreground leading-relaxed">
-            {coreJourneyContent.description}
-          </p>
-        </div>
-
-        {/* Connected Progression Framework */}
-        <div className="relative">
-          {/* Desktop Connecting Line behind nodes */}
-          <div className="hidden lg:block absolute top-1/2 left-8 right-8 h-0.5 bg-gradient-to-r from-blue-500/20 via-indigo-500/30 to-blue-500/20 -translate-y-12 -z-0" />
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-6 lg:gap-6 relative z-10">
-            {coreJourneyContent.stages.map((item, index) => (
-              <div
-                key={item.step}
-                className="flex flex-col justify-between rounded-2xl border border-border bg-card p-6 shadow-sm hover:border-primary/40 transition-all group glow-card relative"
-              >
-                <div>
-                  {/* Step Header with Step Number & Phase Badge */}
-                  <div className="flex items-center justify-between mb-4">
-                    <div className="h-10 w-10 rounded-xl bg-primary/10 text-primary font-mono font-bold text-base flex items-center justify-center border border-primary/20 group-hover:bg-primary group-hover:text-primary-foreground transition-all">
-                      {item.step}
-                    </div>
-                    <span className="text-[11px] font-mono font-semibold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-muted text-muted-foreground border border-border">
-                      {item.phase}
-                    </span>
-                  </div>
-
-                  {/* Title & Description */}
-                  <h3 className="text-lg font-bold text-foreground group-hover:text-primary transition-colors mb-2.5">
-                    {item.title}
-                  </h3>
-                  <p className="text-sm text-muted-foreground leading-relaxed">
-                    {item.description}
-                  </p>
-                </div>
-
-                {/* Step Quality Badge */}
-                <div className="pt-4 mt-6 border-t border-border/80 flex items-center justify-between text-xs text-muted-foreground">
-                  <span className="inline-flex items-center gap-1.5 font-medium text-foreground/80">
-                    <CheckCircle2 className="h-3.5 w-3.5 text-emerald-500" />
-                    <span>{item.badge}</span>
-                  </span>
-                  {index < coreJourneyContent.stages.length - 1 && (
-                    <ArrowRight className="h-3.5 w-3.5 text-muted-foreground/60 hidden sm:block lg:hidden" />
-                  )}
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
-    </section>
+    <Section id="program" title={journeyContent.headline} intro={journeyContent.description} bare>
+      <ol className="relative mt-12">
+        <span aria-hidden className="absolute bottom-3 left-[7px] top-3 w-px bg-border" />
+        <span aria-hidden className="rail-draw absolute bottom-3 left-[7px] top-3 w-px bg-foreground" />
+        {journeyContent.stages.map((stage) => (
+          <li key={stage.id} className="relative grid grid-cols-[2.5rem_1fr] pb-10 last:pb-0">
+            <span aria-hidden className="rail-dot relative z-10 mt-[7px] h-[15px] w-[15px] rounded-full border border-foreground bg-background" />
+            <div>
+              <p className="font-mono text-[12px] tabular-nums text-muted-foreground">Stage {stage.id}</p>
+              <h3 className="mt-1.5 text-xl font-medium tracking-[-0.01em] text-foreground">{stage.title}</h3>
+              <p className="mt-2 max-w-xl text-[16px] leading-relaxed text-muted-foreground">{stage.description}</p>
+              <p className="mt-3 text-[14px] text-foreground/70">{stage.topics.join(' · ')}</p>
+            </div>
+          </li>
+        ))}
+      </ol>
+    </Section>
   );
 }

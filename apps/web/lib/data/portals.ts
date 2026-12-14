@@ -8,6 +8,8 @@
 export const TUTOR_PORTAL_LIVE = true;
 
 export const TUTOR_PORTAL_URL = 'https://tutor.rms-careers.com';
+export const STUDENT_PORTAL_URL = 'https://student.rms-careers.com';
+export const ADMIN_PORTAL_URL = 'https://admin.rms-careers.com';
 
 export type PortalId = 'student' | 'tutor' | 'admin';
 

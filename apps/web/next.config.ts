@@ -16,6 +16,15 @@ const nextConfig: NextConfig = {
       }
     ]
   },
+  // Programs, Students (/learn) and Resources (/curriculum) were retired from the public site.
+  // Temporary redirects so old links, bookmarks and installed-PWA shortcuts land on the homepage.
+  async redirects() {
+    return ['/programs', '/programs/:path*', '/learn', '/learn/:path*', '/curriculum'].map((source) => ({
+      source,
+      destination: '/',
+      permanent: false
+    }));
+  },
   async headers() {
     return [
       { source: '/:path*', headers: buildSecurityHeaders({ isDev: process.env.NODE_ENV === 'development' }) },

@@ -67,6 +67,7 @@ export default {
       },
       fontFamily: {
         sans: ['var(--font-sans)', ...defaultTheme.fontFamily.sans],
+        serif: ['var(--font-serif)', ...defaultTheme.fontFamily.serif],
         mono: ['var(--font-mono)', ...defaultTheme.fontFamily.mono]
       },
       // Motion vocabulary (also drives tailwindcss-animate's animate-in/out via ease-*):

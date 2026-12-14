@@ -22,7 +22,6 @@ export const partnerEnquirySchema = z.object({
     .trim()
     .regex(/^\+?[0-9][0-9\s-]{6,18}$/, 'Enter a valid phone number.'),
   institutionName: required('Institution name', 200),
-  institutionType: oneOf(formConfig.institutionTypes, 'institution type'),
   city: required('City', 100),
   state: required('State', 100),
   website: text(200)

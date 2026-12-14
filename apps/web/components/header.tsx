@@ -1,349 +1,129 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import {
-  Menu,
-  X,
-  ChevronDown,
-  Sun,
-  Moon,
-  GraduationCap,
-  Users2,
-  ShieldCheck,
-  ExternalLink,
-  Code2
-} from 'lucide-react';
-import { TUTOR_PORTAL_URL, isPortalVisible } from '@/lib/data/portals';
+import { Menu, Moon, Sun, X } from 'lucide-react';
+import { STUDENT_PORTAL_URL } from '@/lib/data/portals';
+
+// Homepage anchors. Staff portals (tutor, admin) are linked from the footer only.
+const navLinks = [
+  { href: '/#about', label: 'About' },
+  { href: '/#faq', label: 'FAQ' },
+  { href: '/#partner', label: 'Contact' }
+];
 
 export function Header() {
-  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [portalDropdownOpen, setPortalDropdownOpen] = useState(false);
+  const [open, setOpen] = useState(false);
   const [theme, setTheme] = useState<'light' | 'dark'>('light');
-  const dropdownRef = useRef<HTMLDivElement>(null);
 
-  // Initialize theme from document or localStorage
   useEffect(() => {
-    const isDark = document.documentElement.classList.contains('dark');
-    setTheme(isDark ? 'dark' : 'light');
+    setTheme(document.documentElement.classList.contains('dark') ? 'dark' : 'light');
   }, []);
 
-  // Handle outside click to close portal dropdown
+  // The mobile sheet closes on Escape and holds page scroll while open.
   useEffect(() => {
-    function handleClickOutside(event: MouseEvent) {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target as Node)) {
-        setPortalDropdownOpen(false);
-      }
-    }
-    document.addEventListener('mousedown', handleClickOutside);
-    return () => document.removeEventListener('mousedown', handleClickOutside);
-  }, []);
-
-  // Handle escape key
-  useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') {
-        setPortalDropdownOpen(false);
-        setMobileMenuOpen(false);
-      }
-    }
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+    if (!open) return;
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    const previous = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    window.addEventListener('keydown', onKey);
+    return () => {
+      document.body.style.overflow = previous;
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [open]);
 
   const toggleTheme = () => {
-    const nextTheme = theme === 'dark' ? 'light' : 'dark';
-    setTheme(nextTheme);
-    localStorage.setItem('rms-theme', nextTheme);
-    if (nextTheme === 'dark') {
-      document.documentElement.classList.add('dark');
-    } else {
-      document.documentElement.classList.remove('dark');
-    }
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    localStorage.setItem('rms-theme', next);
+    document.documentElement.classList.toggle('dark', next === 'dark');
   };
 
-  const portalOptions = [
-    {
-      id: 'student' as const,
-      name: 'Student Portal',
-      description: 'Enrolled cohort coursework, evaluations & streaks',
-      href: 'https://student.rms-careers.com',
-      icon: GraduationCap,
-      badge: 'Learner'
-    },
-    {
-      id: 'tutor' as const,
-      name: 'Tutor Portal',
-      description: 'Milestone reviews, code feedback & batch grading',
-      href: TUTOR_PORTAL_URL,
-      icon: Users2,
-      badge: 'Mentor'
-    },
-    {
-      id: 'admin' as const,
-      name: 'Admin Portal',
-      description: 'Institution administration, batches & rosters',
-      href: 'https://admin.rms-careers.com',
-      icon: ShieldCheck,
-      badge: 'Control Plane'
-    }
-  ].filter((portal) => isPortalVisible(portal.id));
+  const ThemeIcon = theme === 'dark' ? Sun : Moon;
+  const themeLabel = `Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`;
 
   return (
-    <header className="sticky top-0 z-50 w-full border-b border-border/80 glass transition-colors" id="home">
-      <div className="container mx-auto flex h-16 items-center justify-between px-4 sm:px-6">
-        {/* Brand Logo - returns to homepage top */}
-        <Link
-          href="/#home"
-          className="flex items-center gap-3 group focus:outline-none focus-visible:ring-2 focus-visible:ring-primary rounded-lg p-1"
-          aria-label="RMS Careers - Home"
-        >
-          <div className="relative h-9 w-9 overflow-hidden rounded-md border border-border shadow-sm group-hover:border-primary/50 transition-colors">
-            <Image
-              src="/images/homepage/branding/logo.svg"
-              alt="RMS Careers Logo"
-              fill
-              className="object-cover"
-              priority
-            />
-          </div>
-          <div className="flex flex-col">
-            <span className="font-bold text-base sm:text-lg leading-tight tracking-tight text-foreground group-hover:text-primary transition-colors">
-              RMS Careers
-            </span>
-          </div>
+    // No backdrop-filter here: it would become the containing block of the fixed mobile sheet.
+    <header className="site-header sticky top-0 z-50 w-full" id="home">
+      <div className="site-header-inner container mx-auto flex h-16 max-w-6xl items-center gap-8">
+        <Link href="/#home" className="flex items-center gap-2.5 rounded-md" aria-label="RMS Careers home">
+          <Image src="/images/homepage/branding/logo.svg" alt="" width={28} height={28} className="rounded-[6px]" priority />
+          <span className="text-[15px] font-semibold tracking-[-0.01em] text-foreground">RMS Careers</span>
         </Link>
 
-        {/* Desktop Primary Navigation */}
-        <nav className="hidden md:flex items-center gap-1 text-sm font-medium" aria-label="Main Navigation">
-          <Link
-            href="/programs"
-            className="px-3 py-2 text-foreground/80 hover:text-foreground hover:bg-muted/80 rounded-md transition-colors"
-          >
-            Programs
-          </Link>
-          <Link
-            href="/learn"
-            className="px-3 py-2 text-foreground/80 hover:text-foreground hover:bg-muted/80 rounded-md transition-colors"
-          >
-            Students
-          </Link>
-          <Link
-            href="/#partner"
-            className="px-3 py-2 text-foreground/80 hover:text-foreground hover:bg-muted/80 rounded-md transition-colors"
-          >
-            Institutions
-          </Link>
-          <Link
-            href="/curriculum"
-            className="px-3 py-2 text-foreground/80 hover:text-foreground hover:bg-muted/80 rounded-md transition-colors"
-          >
-            Resources
-          </Link>
-          <Link
-            href="/#classroom-experience"
-            className="px-3 py-2 text-foreground/80 hover:text-foreground hover:bg-muted/80 rounded-md transition-colors"
-          >
-            About Us
-          </Link>
-          <Link
-            href="/#partner"
-            className="px-3 py-2 text-foreground/80 hover:text-foreground hover:bg-muted/80 rounded-md transition-colors"
-          >
-            Contact
-          </Link>
+        <nav className="hidden items-center gap-7 text-[14px] text-foreground/75 md:flex" aria-label="Main">
+          {navLinks.map((link) => (
+            <Link key={link.href} href={link.href} className="link-line transition-colors hover:text-foreground">
+              {link.label}
+            </Link>
+          ))}
         </nav>
 
-        {/* Action Controls: Partner With RMS, Theme Toggle & Portal Login Dropdown */}
-        <div className="hidden md:flex items-center gap-3">
-          {/* Visually emphasized Partner With RMS CTA */}
-          <Link
-            href="/#partner"
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-lg bg-primary text-primary-foreground text-xs sm:text-sm font-semibold shadow-sm hover:bg-primary/90 transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-          >
-            <span>Partner With RMS</span>
-          </Link>
-
-          {/* Theme Toggle Button */}
+        <div className="ml-auto hidden items-center gap-5 md:flex">
           <button
             type="button"
             onClick={toggleTheme}
-            className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted/80 border border-transparent hover:border-border transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-            title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
+            className="grid h-9 w-9 place-items-center rounded-full text-foreground/70 transition-colors hover:bg-muted hover:text-foreground"
+            aria-label={themeLabel}
           >
-            {theme === 'dark' ? (
-              <Sun className="h-4 w-4 text-amber-400" />
-            ) : (
-              <Moon className="h-4 w-4 text-slate-700" />
-            )}
+            <ThemeIcon className="h-4 w-4" />
           </button>
-
-          {/* Portal Login Dropdown */}
-          <div className="relative" ref={dropdownRef}>
-            <button
-              type="button"
-              onClick={() => setPortalDropdownOpen(!portalDropdownOpen)}
-              className="inline-flex items-center gap-2 text-sm font-semibold px-4 py-2 rounded-lg bg-foreground text-background hover:bg-foreground/90 transition-all shadow-sm focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-              aria-expanded={portalDropdownOpen}
-              aria-haspopup="true"
-              id="portal-login-button"
-            >
-              <span>Portal Login</span>
-              <ChevronDown
-                className={`h-3.5 w-3.5 transition-transform duration-200 ${
-                  portalDropdownOpen ? 'rotate-180' : ''
-                }`}
-              />
-            </button>
-
-            {portalDropdownOpen && (
-              <div
-                className="absolute right-0 mt-2 w-72 rounded-xl border border-border bg-card p-2 shadow-xl z-50 text-foreground origin-top-right animate-in fade-in zoom-in-95 duration-150 ease-out-quint"
-                role="menu"
-                aria-labelledby="portal-login-button"
-              >
-                <div className="px-3 py-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground border-b border-border mb-1">
-                  Select RMS Portal
-                </div>
-                {portalOptions.map((portal) => {
-                  const Icon = portal.icon;
-                  return (
-                    <a
-                      key={portal.name}
-                      href={portal.href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="group flex items-start gap-3 p-2.5 rounded-lg hover:bg-muted transition-colors text-left"
-                      role="menuitem"
-                      onClick={() => setPortalDropdownOpen(false)}
-                    >
-                      <div className="p-2 rounded-md bg-primary/10 text-primary group-hover:bg-primary group-hover:text-primary-foreground transition-colors shrink-0 mt-0.5">
-                        <Icon className="h-4 w-4" />
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center justify-between gap-1">
-                          <span className="text-sm font-semibold text-foreground group-hover:text-primary transition-colors">
-                            {portal.name}
-                          </span>
-                          <ExternalLink className="h-3 w-3 text-muted-foreground opacity-60 group-hover:opacity-100" />
-                        </div>
-                        <p className="text-xs text-muted-foreground leading-snug line-clamp-1">
-                          {portal.description}
-                        </p>
-                      </div>
-                    </a>
-                  );
-                })}
-              </div>
-            )}
-          </div>
+          <a href={STUDENT_PORTAL_URL} className="link-line text-[14px] text-foreground/75 transition-colors hover:text-foreground">
+            Student login
+          </a>
+          <Link href="/#partner" className="btn-solid h-9 px-4 text-[14px]">
+            Partner with us
+          </Link>
         </div>
 
-        {/* Mobile menu and theme buttons */}
-        <div className="md:hidden flex items-center gap-2">
-          {/* Theme Toggle for Mobile */}
+        <div className="ml-auto flex items-center gap-1 md:hidden">
           <button
             type="button"
             onClick={toggleTheme}
-            className="p-2 rounded-md text-foreground hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            aria-label="Toggle theme"
+            className="grid h-10 w-10 place-items-center rounded-full text-foreground/80"
+            aria-label={themeLabel}
           >
-            {theme === 'dark' ? (
-              <Sun className="h-5 w-5 text-amber-400" />
-            ) : (
-              <Moon className="h-5 w-5 text-slate-700" />
-            )}
+            <ThemeIcon className="h-[18px] w-[18px]" />
           </button>
-
-          {/* Hamburger Menu Toggle */}
           <button
             type="button"
-            onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            className="inline-flex items-center justify-center p-2 rounded-md text-foreground hover:bg-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-            aria-expanded={mobileMenuOpen}
-            aria-label="Toggle Navigation Menu"
+            onClick={() => setOpen((v) => !v)}
+            className="grid h-10 w-10 place-items-center rounded-full text-foreground"
+            aria-expanded={open}
+            aria-controls="mobile-menu"
+            aria-label={open ? 'Close menu' : 'Open menu'}
           >
-            {mobileMenuOpen ? <X className="h-6 w-6" /> : <Menu className="h-6 w-6" />}
+            {open ? <X className="h-5 w-5" /> : <Menu className="h-5 w-5" />}
           </button>
         </div>
       </div>
 
-      {/* Mobile Drawer */}
-      {mobileMenuOpen && (
-        <div className="md:hidden border-b border-border bg-background px-4 pt-3 pb-6 space-y-3 animate-in slide-in-from-top-2 duration-200">
-          <nav className="space-y-1">
-            <Link
-              href="/programs"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block px-3 py-2.5 rounded-lg text-base font-medium text-foreground hover:bg-muted transition-colors"
-            >
-              Programs
-            </Link>
-            <Link
-              href="/learn"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block px-3 py-2.5 rounded-lg text-base font-medium text-foreground hover:bg-muted transition-colors"
-            >
-              Students
-            </Link>
-            <Link
-              href="/#partner"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block px-3 py-2.5 rounded-lg text-base font-medium text-foreground hover:bg-muted transition-colors"
-            >
-              Institutions
-            </Link>
-            <Link
-              href="/curriculum"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block px-3 py-2.5 rounded-lg text-base font-medium text-foreground hover:bg-muted transition-colors"
-            >
-              Resources
-            </Link>
-            <Link
-              href="/#classroom-experience"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block px-3 py-2.5 rounded-lg text-base font-medium text-foreground hover:bg-muted transition-colors"
-            >
-              About Us
-            </Link>
-            <Link
-              href="/#partner"
-              onClick={() => setMobileMenuOpen(false)}
-              className="block px-3 py-2.5 rounded-lg text-base font-medium text-foreground hover:bg-muted transition-colors"
-            >
-              Contact
-            </Link>
-            <div className="pt-2">
+      {open && (
+        <div
+          id="mobile-menu"
+          className="fixed inset-x-0 bottom-0 top-16 z-40 flex h-[calc(100dvh-4rem)] flex-col bg-background px-6 pb-[max(2rem,env(safe-area-inset-bottom))] pt-4 animate-in fade-in slide-in-from-top-2 duration-200 ease-out-quint md:hidden"
+        >
+          <nav className="flex flex-col" aria-label="Mobile">
+            {navLinks.map((link) => (
               <Link
-                href="/#partner"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-center gap-1.5 w-full px-4 py-2.5 rounded-lg bg-primary text-primary-foreground font-semibold text-sm shadow-sm"
+                key={link.href}
+                href={link.href}
+                onClick={() => setOpen(false)}
+                className="border-b border-border py-4 font-serif text-[2rem] leading-none text-foreground"
               >
-                <span>Partner With RMS</span>
+                {link.label}
               </Link>
-            </div>
-          </nav>
-
-          <div className="pt-3 border-t border-border space-y-2">
-            <div className="text-xs font-semibold uppercase tracking-wider text-muted-foreground px-2">
-              Access Portals
-            </div>
-            {portalOptions.map((portal) => (
-              <a
-                key={portal.name}
-                href={portal.href}
-                target="_blank"
-                rel="noopener noreferrer"
-                onClick={() => setMobileMenuOpen(false)}
-                className="flex items-center justify-between px-3 py-2 rounded-lg bg-card border border-border text-sm font-medium hover:border-primary/40 transition-colors"
-              >
-                <span>{portal.name}</span>
-                <ExternalLink className="h-3.5 w-3.5 text-muted-foreground" />
-              </a>
             ))}
+          </nav>
+          <div className="mt-auto flex flex-col gap-2">
+            <Link href="/#partner" onClick={() => setOpen(false)} className="btn-solid w-full">
+              Partner with us
+            </Link>
+            <a href={STUDENT_PORTAL_URL} className="py-3 text-center text-[15px] font-medium text-foreground">
+              Student login
+            </a>
           </div>
         </div>
       )}

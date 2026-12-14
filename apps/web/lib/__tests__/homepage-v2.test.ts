@@ -1,171 +1,122 @@
 import { describe, it, expect } from 'vitest';
+import { readFileSync, existsSync, readdirSync, statSync } from 'node:fs';
+import path from 'node:path';
 import {
   heroContent,
-  whatIsRmsContent,
-  whatWeOfferContent,
-  builtFromExperienceContent,
-  audienceSplitContent,
-  rewardsTeaserContent,
-  inActionContent,
-  finalCtaContent
+  tourContent,
+  journeyContent,
+  deliveryContent,
+  classroomContent,
+  faqContent,
+  partnerEnquiryContent
 } from '../data/homepage-content';
 import { metadata } from '../../app/layout';
 
-describe('Homepage V2 Refinement & Architecture (@rms/web)', () => {
-  describe('Section 1: Hero Section Content & Invariants', () => {
-    it('features the exact core promise headline', () => {
-      expect(heroContent.headlinePrefix).toBe('Your Degree Gets You Started.');
-      expect(heroContent.headlineHighlight).toBe('Your Skills Get You Hired.');
-    });
+const webRoot = path.resolve(__dirname, '../..');
+const allCopy = JSON.stringify({ heroContent, tourContent, journeyContent, deliveryContent, classroomContent, faqContent });
 
-    it('positions RMS as career-readiness partner bridging academic learning and industry expectations', () => {
-      expect(heroContent.description).toContain('RMS Careers works with engineering colleges');
-      expect(heroContent.description).toContain('bridge the gap between academic learning and industry expectations');
-      expect(heroContent.description).toContain('mentorship');
-    });
+function sourceFiles(dir: string): string[] {
+  return readdirSync(dir).flatMap((name) => {
+    const full = path.join(dir, name);
+    if (statSync(full).isDirectory()) return name === '__tests__' ? [] : sourceFiles(full);
+    return /\.(ts|tsx)$/.test(name) ? [full] : [];
+  });
+}
 
-    it('provides exactly two primary editorial CTAs', () => {
-      expect(heroContent.primaryCta.label).toBe('Partner With RMS →');
-      expect(heroContent.primaryCta.href).toBe('#partner');
-      expect(heroContent.secondaryCta.label).toBe('Explore Our Approach →');
-      expect(heroContent.secondaryCta.href).toBe('#approach');
-    });
-
-    it('contains only verified, supported proof points without fabricated statistics', () => {
-      expect(heroContent.proofPoints).toEqual([
-        'B.Tech Across Branches & Years',
-        'Live Mentorship & Code Reviews',
-        'Institutional College Partnerships'
-      ]);
-    });
-
-    it('features a verified algorithmic code snippet pattern', () => {
-      expect(heroContent.codeSnippet.pattern).toBe('Algorithmic Invariant & Time Complexity');
-      expect(heroContent.codeSnippet.code).toContain('maxWaterArea');
-    });
+describe('Homepage (2026-12 redesign)', () => {
+  it('keeps the agreed headline and two actions', () => {
+    const { before, emphasis, after } = heroContent.headline;
+    expect(before + emphasis + after).toBe('From classroom to offer letter: a career readiness program your college runs.');
+    expect(heroContent.primaryCta).toEqual({ label: 'Bring RMS to your college', href: '#partner' });
+    expect(heroContent.secondaryCta.href).toBe('https://student.rms-careers.com');
   });
 
-  describe('Section 2: What is RMS? Conceptual Framing', () => {
-    it('provides a concise conceptual definition without reproducing 6 pillars or full journey', () => {
-      expect(whatIsRmsContent.headline).toBe('What Exactly is RMS Careers?');
-      expect(whatIsRmsContent.description).toContain('bridges the gap between academic education and practical career readiness');
-      expect(whatIsRmsContent.pillars).toHaveLength(3);
-    });
-
-    it('links toward the pedagogical credibility section', () => {
-      expect(whatIsRmsContent.cta.label).toContain('About RMS');
-      expect(whatIsRmsContent.cta.href).toBe('#built-from-experience');
-    });
+  it('tours five real portal screens, each with alt text, and says the data is demo data', () => {
+    expect(tourContent.steps.map((s) => s.id)).toEqual(['overview', 'curriculum', 'dsa', 'live', 'report']);
+    for (const step of tourContent.steps) {
+      expect(existsSync(path.join(webRoot, 'public', step.screen.src))).toBe(true);
+      expect(step.screen.alt.length).toBeGreaterThan(20);
+    }
+    expect(tourContent.note).toMatch(/demo data/);
   });
 
-  describe('Section 3: What We Offer (4 High-Level Concepts)', () => {
-    it('defines exactly four high-level umbrella areas instead of a giant feature grid', () => {
-      expect(whatWeOfferContent.areas).toHaveLength(4);
-      const titles = whatWeOfferContent.areas.map((a) => a.title);
-      expect(titles).toEqual([
-        'Technical Learning',
-        'Practical Projects',
-        'Career Preparation',
-        'Mentorship & Guidance'
-      ]);
-    });
-
-    it('links each focus area toward the future programs architecture', () => {
-      whatWeOfferContent.areas.forEach((area) => {
-        expect(area.href).toBe('/programs');
-        expect(area.highlights.length).toBeGreaterThanOrEqual(3);
-      });
-    });
+  it('tells the six-month program once, as five ordered stages', () => {
+    expect(journeyContent.stages.map((s) => s.id)).toEqual(['01', '02', '03', '04', '05']);
+    for (const stage of journeyContent.stages) expect(stage.topics.length).toBeGreaterThan(0);
   });
 
-  describe('Section 4: Built From Real Classroom Experience', () => {
-    it('articulates origin in engineering classrooms closing the theory-vs-practice gap', () => {
-      expect(builtFromExperienceContent.headline).toBe('Built From Real Classroom Experience.');
-      expect(builtFromExperienceContent.description).toContain('founded inside engineering college classrooms');
-      expect(builtFromExperienceContent.description).toContain('gap between textbook theory and what hiring engineering teams actually evaluate');
-    });
-
-    it('specifies an authentic, clearly marked replaceable visual slot without stock photos', () => {
-      expect(builtFromExperienceContent.placeholderNote.tag).toBe('Replaceable Visual Frame');
-      expect(builtFromExperienceContent.placeholderNote.title).toContain('Classroom & Workshop Visual');
-    });
-
-    it('defines core engineering pedagogical principles', () => {
-      expect(builtFromExperienceContent.principles).toHaveLength(3);
-      expect(builtFromExperienceContent.principles[0].title).toBe('Intuition Over Rote Memorization');
-      expect(builtFromExperienceContent.principles[1].title).toBe('Production-Grade Standards');
-      expect(builtFromExperienceContent.principles[2].title).toBe('Institutional Accountability');
-    });
+  it('lists the five weekly components', () => {
+    expect(deliveryContent.items.map((i) => i.title)).toEqual([
+      'Live classes',
+      'Assignments',
+      'Project work',
+      'Mentorship',
+      'Career preparation'
+    ]);
   });
 
-  describe('Section 5: Students / Institutions Dual Journey', () => {
-    it('clearly differentiates individual student experience from institutional partnership', () => {
-      // Students card
-      expect(audienceSplitContent.students.message).toBe('Build skills, projects and career confidence.');
-      expect(audienceSplitContent.students.cta.label).toBe('Explore Student Experience');
-      expect(audienceSplitContent.students.cta.href).toBe('/learn');
-
-      // Institutions card
-      expect(audienceSplitContent.institutions.message).toBe(
-        'Bring structured career readiness to students through institutional partnership.'
-      );
-      expect(audienceSplitContent.institutions.cta.label).toBe('Partner With RMS');
-      expect(audienceSplitContent.institutions.cta.href).toBe('#final-cta');
-    });
-
-    it('highlights institutional partnership model rather than course marketplace checkout', () => {
-      expect(audienceSplitContent.institutions.highlights).toContain(
-        'MoU-based cohort delivery tailored to your academic calendar'
-      );
-    });
+  it('only uses local photos that exist, each with a caption', () => {
+    for (const photo of classroomContent.photos) {
+      expect(photo.src.startsWith('/images/')).toBe(true);
+      expect(existsSync(path.join(webRoot, 'public', photo.src))).toBe(true);
+      expect(photo.caption.length).toBeGreaterThan(0);
+    }
   });
 
-  describe('Section 6: Learning With Rewards Teaser', () => {
-    it('features compact teaser elements: XP, streaks, badges, leaderboards', () => {
-      expect(rewardsTeaserContent.features).toHaveLength(4);
-      const titles = rewardsTeaserContent.features.map((f) => f.title);
-      expect(titles).toContain('Experience Points (XP)');
-      expect(titles).toContain('Daily Practice Streaks');
-      expect(titles).toContain('Milestone Badges');
-      expect(titles).toContain('Campus Leaderboards');
-    });
-
-    it('contains no unsupported promises of cash or placement guarantees and includes clear enrolled disclaimer', () => {
-      const allText = JSON.stringify(rewardsTeaserContent);
-      expect(allText).not.toContain('cash');
-      expect(allText).not.toContain('guaranteed placement');
-      expect(allText).not.toContain('100% placement');
-      expect(rewardsTeaserContent.disclaimer).toContain('exclusively to enrolled cohort students');
-    });
+  it('makes no pricing, guarantee, invented-metric or retired-page claims', () => {
+    expect(allCopy).not.toMatch(/₹|\bINR\b|\$\d|price|guarantee|100% placement|\d+%/i);
+    expect(allCopy).not.toMatch(/\/learn|\/programs|\/curriculum/);
   });
 
-  describe('Section 7: RMS in Action Visual Strip', () => {
-    it('contains four authentic visual moment categories: Teaching, Workshops, Code Reviews, Projects', () => {
-      expect(inActionContent.categories).toHaveLength(4);
-      const cats = inActionContent.categories.map((c) => c.category);
-      expect(cats).toEqual(['Teaching', 'Workshops', 'Code Reviews', 'Projects']);
-    });
+  it('names no degree anywhere on the public site', () => {
+    const files = [...sourceFiles(path.join(webRoot, 'app')), ...sourceFiles(path.join(webRoot, 'components')), ...sourceFiles(path.join(webRoot, 'lib'))];
+    for (const file of files) {
+      expect(readFileSync(file, 'utf8'), path.relative(webRoot, file)).not.toMatch(/B\.?\s?Tech|BCA|B\.Sc|MCA/);
+    }
+    expect('institutionTypes' in partnerEnquiryContent.formConfig).toBe(false);
   });
 
-  describe('Section 8: Final Decision Point CTA', () => {
-    it('presents exactly two clean decision options (Student Experience vs Institutional Partnership)', () => {
-      expect(finalCtaContent.studentCta.label).toBe('Explore Student Experience');
-      expect(finalCtaContent.studentCta.href).toBe('/learn');
-      expect(finalCtaContent.institutionCta.label).toBe('Partner With RMS');
-      expect(finalCtaContent.institutionCta.href).toContain('mailto:partnerships@rms-careers.com');
-    });
+  it('renders every section in order on the homepage', () => {
+    const page = readFileSync(path.join(webRoot, 'app/page.tsx'), 'utf8');
+    const order = ['<HeroSection', '<TourSection', '<JourneySection', '<WeekSection', '<OriginSection', '<FaqSection', '<PartnerFormSection'];
+    const positions = order.map((tag) => page.indexOf(tag));
+    expect(positions.every((p) => p >= 0)).toBe(true);
+    expect([...positions].sort((a, b) => a - b)).toEqual(positions);
   });
 
-  describe('Canonical Domain & Metadata Integrity', () => {
-    it('sets canonical domain to https://www.rms-careers.com', () => {
-      expect(metadata.metadataBase?.toString()).toBe('https://www.rms-careers.com/');
-    });
+  it('links only the student portal from the header; staff portals live in the footer', () => {
+    const header = readFileSync(path.join(webRoot, 'components/header.tsx'), 'utf8');
+    expect(header).toMatch(/STUDENT_PORTAL_URL/);
+    expect(header).not.toMatch(/ADMIN_PORTAL_URL|TUTOR_PORTAL_URL|admin\.rms-careers|tutor\.rms-careers/);
+    const footer = readFileSync(path.join(webRoot, 'components/footer.tsx'), 'utf8');
+    expect(footer).toMatch(/ADMIN_PORTAL_URL/);
+    expect(footer).toMatch(/TUTOR_PORTAL_URL/);
+  });
 
-    it('incorporates core promise into default title', () => {
-      const defaultTitle = typeof metadata.title === 'object' && metadata.title !== null && 'default' in metadata.title
-        ? metadata.title.default
-        : metadata.title;
-      expect(defaultTitle).toContain('Your Degree Gets You Started. Your Skills Get You Hired.');
-    });
+  it('sets canonical domain and default title', () => {
+    expect(metadata.metadataBase?.toString()).toBe('https://www.rms-careers.com/');
+    const title = metadata.title as { default: string };
+    expect(title.default).toContain('From Classroom to Offer Letter');
+  });
+});
+
+describe('Retired public pages', () => {
+  it.each(['app/programs', 'app/learn', 'app/curriculum'])('%s no longer exists', (dir) => {
+    expect(existsSync(path.join(webRoot, dir))).toBe(false);
+  });
+
+  it('redirects the old routes to the homepage', async () => {
+    const { default: config } = await import('../../next.config');
+    const redirects = await config.redirects!();
+    const sources = redirects.map((r) => r.source);
+    expect(sources).toEqual(['/programs', '/programs/:path*', '/learn', '/learn/:path*', '/curriculum']);
+    for (const r of redirects) expect(r.destination).toBe('/');
+  });
+
+  it('header and footer link to none of them', () => {
+    for (const rel of ['components/header.tsx', 'components/footer.tsx', 'app/not-found.tsx', 'app/manifest.ts']) {
+      const source = readFileSync(path.join(webRoot, rel), 'utf8');
+      expect(source).not.toMatch(/['"]\/(learn|programs|curriculum)/);
+    }
   });
 });

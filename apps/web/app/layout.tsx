@@ -2,7 +2,6 @@ import type { Metadata, Viewport } from 'next';
 import Script from 'next/script';
 import './globals.css';
 import { fontVariables } from './fonts';
-import { AnnouncementBar } from '@/components/homepage/announcement-bar';
 import { Header } from '@/components/header';
 import { Footer } from '@/components/footer';
 import { ServiceWorkerRegister } from '@/components/service-worker-register';
@@ -13,23 +12,23 @@ const GA_LOAD_DELAY_MS = 5000;
 
 export const viewport: Viewport = {
   themeColor: [
-    { media: '(prefers-color-scheme: light)', color: '#f8f9fc' },
-    { media: '(prefers-color-scheme: dark)', color: '#030711' }
+    { media: '(prefers-color-scheme: light)', color: '#f9f8f5' },
+    { media: '(prefers-color-scheme: dark)', color: '#0e0d0c' }
   ]
 };
 
 export const metadata: Metadata = {
   metadataBase: new URL('https://www.rms-careers.com'),
   title: {
-    default: 'RMS Careers | Your Degree Gets You Started. Your Skills Get You Hired.',
+    default: 'RMS Careers | From Classroom to Offer Letter',
     template: '%s | RMS Careers'
   },
   description:
-    'RMS Careers is an enterprise-grade career-readiness ecosystem for B.Tech engineering students and institutional college partners—bridging academic theory and industry technical hiring.',
+    'A six-month career readiness program colleges run with RMS Careers: curriculum, DSA practice, live classes and interview prep, with every student\'s progress visible to faculty.',
   keywords: [
     'RMS Careers',
     'Career Readiness Ecosystem',
-    'B.Tech Engineering Skills',
+    'Career Readiness Program',
     'Technical Education',
     'Data Structures and Algorithms',
     'Campus Placements',
@@ -68,9 +67,9 @@ export const metadata: Metadata = {
     locale: 'en_US',
     url: 'https://www.rms-careers.com',
     siteName: 'RMS Careers',
-    title: 'RMS Careers | Your Degree Gets You Started. Your Skills Get You Hired.',
+    title: 'RMS Careers | From Classroom to Offer Letter',
     description:
-      'Structured technical learning, practical projects, and career preparation programs for engineering students and institutional partners.',
+      'Curriculum, DSA practice, live classes and interview prep, run with your college, with every student\'s progress visible to faculty.',
     images: [
       {
         url: '/images/homepage/branding/logo.svg',
@@ -82,9 +81,9 @@ export const metadata: Metadata = {
   },
   twitter: {
     card: 'summary',
-    title: 'RMS Careers | Your Degree Gets You Started. Your Skills Get You Hired.',
+    title: 'RMS Careers | From Classroom to Offer Letter',
     description:
-      'Structured technical learning, practical projects, and career preparation programs for engineering students and institutional partners.',
+      'Curriculum, DSA practice, live classes and interview prep, run with your college, with every student\'s progress visible to faculty.',
     images: ['/images/homepage/branding/logo.svg']
   }
 };
@@ -117,7 +116,6 @@ export default function RootLayout({
         />
       </head>
       <body className="min-h-screen flex flex-col font-sans bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary">
-        <AnnouncementBar />
         <Header />
         <main className="flex-1 w-full" id="main-content">
           {children}

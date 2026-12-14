@@ -40,7 +40,8 @@ describe('Tutor Portal public links (launched 2026-10-31; launch-readiness L-5)'
     expect(offenders).toEqual([]);
   });
 
-  it.each(['components/header.tsx', 'components/footer.tsx', 'app/login/page.tsx'])(
+  // The header links the student portal only (2026-12 redesign); staff portals are in the footer.
+  it.each(['components/footer.tsx', 'app/login/page.tsx'])(
     '%s gates its tutor link on isPortalVisible',
     (rel) => {
       const source = readFileSync(path.join(webRoot, rel), 'utf8');
