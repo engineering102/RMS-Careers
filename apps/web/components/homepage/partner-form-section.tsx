@@ -201,17 +201,25 @@ export function PartnerFormSection() {
 
                 <fieldset className="border-t border-border pt-6">
                   <legend className="float-left mb-5 w-full text-[13px] font-medium text-muted-foreground">What you would like help with</legend>
-                  <div className="clear-left flex flex-wrap gap-2">
+                  <div className="clear-left grid grid-cols-2 gap-2">
                     {formConfig.partnershipObjectives.map((obj) => {
                       const on = form.objectives.includes(obj);
                       return (
                         <label
                           key={obj}
-                          className={`cursor-pointer select-none rounded-full border px-4 py-2 text-[14px] transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring ${
-                            on ? 'border-foreground bg-foreground text-background' : 'border-input text-foreground hover:border-foreground/50'
+                          className={`flex min-h-[3.25rem] cursor-pointer select-none items-center gap-3 rounded-xl border px-3.5 py-2.5 text-[14px] leading-snug text-foreground transition-colors has-[:focus-visible]:outline has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-ring ${
+                            on ? 'border-foreground bg-foreground/[0.04]' : 'border-input hover:border-foreground/50'
                           }`}
                         >
                           <input type="checkbox" className="sr-only" checked={on} onChange={() => toggleObjective(obj)} />
+                          <span
+                            aria-hidden
+                            className={`grid h-[18px] w-[18px] shrink-0 place-items-center rounded-[5px] border transition-colors ${
+                              on ? 'border-foreground bg-foreground text-background' : 'border-input'
+                            }`}
+                          >
+                            {on && <Check className="h-3 w-3" strokeWidth={3} />}
+                          </span>
                           {obj}
                         </label>
                       );
