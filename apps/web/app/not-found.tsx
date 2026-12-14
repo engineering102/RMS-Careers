@@ -22,10 +22,10 @@ export default function NotFound() {
           <span>Return Home</span>
         </Link>
         <Link
-          href="/programs"
+          href="/#partner"
           className="inline-flex items-center gap-2 px-5 py-2.5 rounded-lg border border-border bg-card text-foreground font-semibold text-sm hover:bg-muted transition-colors"
         >
-          <span>Explore Programs</span>
+          <span>Partner With RMS</span>
         </Link>
       </div>
     </div>

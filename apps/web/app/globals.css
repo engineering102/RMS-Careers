@@ -2,31 +2,35 @@
 @tailwind components;
 @tailwind utilities;
 
+/* ---------------------------------------------------------------
+   Tokens. Light is paper and ink; dark is the same system inverted.
+   --ink-* is the always-dark band (product tour) in both themes.
+   --------------------------------------------------------------- */
 @layer base {
   :root {
-    --background: 220 33% 98%;
-    --foreground: 222 47% 11%;
+    --background: 40 20% 97%;
+    --foreground: 30 8% 9%;
 
     --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    --card-foreground: 30 8% 9%;
 
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
+    --popover-foreground: 30 8% 9%;
 
-    --primary: 221 83% 53%;
-    --primary-foreground: 210 40% 98%;
+    --primary: 222 72% 44%;
+    --primary-foreground: 0 0% 100%;
 
-    --secondary: 215 28% 93%;
-    --secondary-foreground: 222 47% 11%;
+    --secondary: 38 14% 92%;
+    --secondary-foreground: 30 8% 9%;
 
-    --muted: 215 28% 95%;
-    --muted-foreground: 215 16% 47%;
+    --muted: 38 14% 93%;
+    --muted-foreground: 30 5% 37%;
 
-    --accent: 215 28% 93%;
-    --accent-foreground: 222 47% 11%;
+    --accent: 38 14% 92%;
+    --accent-foreground: 30 8% 9%;
 
-    --destructive: 0 84% 60%;
-    --destructive-foreground: 210 40% 98%;
+    --destructive: 0 72% 45%;
+    --destructive-foreground: 0 0% 100%;
 
     /* Status colours: AA contrast as text on --background and --card */
     --success: 163 94% 24%;
@@ -38,52 +42,59 @@
     --info: 201 96% 32%;
     --info-foreground: 0 0% 100%;
 
-    --border: 214 32% 90%;
-    --input: 214 32% 90%;
-    --ring: 221 83% 53%;
+    --border: 36 12% 86%;
+    --input: 36 10% 78%;
+    --ring: 222 72% 44%;
 
-    --radius: 0.75rem;
+    --radius: 0.625rem;
+
+    --ink: 30 7% 6%;
+    --ink-foreground: 40 18% 95%;
+    --ink-muted: 35 6% 64%;
+    --ink-border: 30 5% 18%;
   }
 
   .dark {
-    --background: 224 71% 4%;
-    --foreground: 213 31% 96%;
+    --background: 30 7% 5%;
+    --foreground: 40 18% 95%;
 
-    --card: 222 47% 7%;
-    --card-foreground: 213 31% 96%;
+    --card: 30 6% 8%;
+    --card-foreground: 40 18% 95%;
 
-    --popover: 222 47% 7%;
-    --popover-foreground: 213 31% 96%;
+    --popover: 30 6% 8%;
+    --popover-foreground: 40 18% 95%;
 
-    --primary: 217 91% 60%;
-    --primary-foreground: 222 47% 11%;
+    --primary: 217 91% 66%;
+    --primary-foreground: 30 8% 9%;
 
-    --secondary: 217 33% 15%;
-    --secondary-foreground: 210 40% 98%;
+    --secondary: 30 5% 13%;
+    --secondary-foreground: 40 18% 95%;
 
-    --muted: 217 33% 12%;
-    --muted-foreground: 215 20% 65%;
+    --muted: 30 5% 11%;
+    --muted-foreground: 35 6% 64%;
 
-    /* accent = hover fill (slate-700); input = field borders (slate-600) */
-    --accent: 215 25% 27%;
-    --accent-foreground: 210 40% 98%;
+    --accent: 30 5% 16%;
+    --accent-foreground: 40 18% 95%;
 
-    /* red-500 with dark text: readable as text, border and button on dark surfaces */
+    /* red with dark text: readable as text, border and button on dark surfaces */
     --destructive: 0 84% 60%;
-    --destructive-foreground: 222 47% 11%;
+    --destructive-foreground: 30 8% 9%;
 
     --success: 158 64% 52%;
-    --success-foreground: 222 47% 11%;
+    --success-foreground: 30 8% 9%;
 
     --warning: 43 96% 56%;
-    --warning-foreground: 222 47% 11%;
+    --warning-foreground: 30 8% 9%;
 
     --info: 198 93% 60%;
-    --info-foreground: 222 47% 11%;
+    --info-foreground: 30 8% 9%;
 
-    --border: 217 33% 17%;
-    --input: 215 19% 35%;
-    --ring: 217 91% 60%;
+    --border: 30 5% 17%;
+    --input: 30 5% 30%;
+    --ring: 217 91% 66%;
+
+    --ink: 30 6% 8%;
+    --ink-border: 30 5% 19%;
   }
 
   * {
@@ -92,63 +103,255 @@
 
   html {
     scroll-behavior: smooth;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
-    @apply bg-background text-foreground antialiased selection:bg-primary/20 selection:text-primary min-h-screen flex flex-col;
-    font-feature-settings: 'cv02', 'cv03', 'cv04', 'cv11';
+    @apply bg-background text-foreground antialiased min-h-screen flex flex-col;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: hsl(var(--foreground));
+    color: hsl(var(--background));
+  }
+
+  :focus-visible {
+    outline: 2px solid hsl(var(--ring));
+    outline-offset: 3px;
   }
 }
 
-/* Glassmorphism utilities */
-.glass {
-  background: rgba(255, 255, 255, 0.82);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
 }
 
-.dark .glass {
-  background: rgba(11, 15, 25, 0.85);
-  backdrop-filter: blur(16px);
-  -webkit-backdrop-filter: blur(16px);
+/* ---------------------------------------------------------------
+   Type and actions
+   --------------------------------------------------------------- */
+@layer components {
+  .display {
+    @apply font-serif font-normal text-balance;
+    letter-spacing: -0.015em;
+    line-height: 0.98;
+  }
+
+  /* Primary action: solid ink, square-ish, presses in. */
+  .btn-solid {
+    @apply inline-flex h-12 items-center justify-center gap-2 rounded-full bg-foreground px-6 text-[15px] font-medium text-background;
+    transition: transform 160ms cubic-bezier(0.23, 1, 0.32, 1), background-color 160ms ease-out;
+  }
+  .btn-solid:hover {
+    background-color: hsl(var(--foreground) / 0.86);
+  }
+  .btn-solid:active {
+    transform: scale(0.97);
+  }
+
+  /* Secondary action: text with an arrow that nudges on hover. */
+  .link-arrow {
+    @apply inline-flex items-center gap-1.5 text-[15px] font-medium text-foreground;
+  }
+  .link-arrow .arrow {
+    transition: transform 200ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .link-arrow:hover .arrow {
+    transform: translateX(3px);
+  }
+
+  /* Text link with an underline that grows from the left. */
+  .link-line {
+    background-image: linear-gradient(currentColor, currentColor);
+    background-size: 0% 1px;
+    background-position: 0 100%;
+    background-repeat: no-repeat;
+    transition: background-size 260ms cubic-bezier(0.23, 1, 0.32, 1);
+  }
+  .link-line:hover {
+    background-size: 100% 1px;
+  }
+
+  .field {
+    @apply w-full rounded-lg border border-input bg-card px-3.5 py-2.5 text-[15px] text-foreground placeholder:text-muted-foreground/70;
+    transition: border-color 150ms ease-out, box-shadow 150ms ease-out;
+  }
+  .field:focus {
+    outline: none;
+    border-color: hsl(var(--foreground) / 0.6);
+    box-shadow: 0 0 0 3px hsl(var(--foreground) / 0.08);
+  }
+  .field-label {
+    @apply mb-1.5 block text-[13px] font-medium text-foreground;
+  }
 }
 
-/* Premium Technical Grid Background */
-.bg-grid-pattern {
-  background-size: 32px 32px;
-  background-image: 
-    linear-gradient(to right, rgba(100, 116, 139, 0.05) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(100, 116, 139, 0.05) 1px, transparent 1px);
+/* ---------------------------------------------------------------
+   Browser frame around product screenshots
+   --------------------------------------------------------------- */
+.frame {
+  border-radius: 14px;
+  background: hsl(30 6% 12%);
+  box-shadow:
+    0 0 0 1px hsl(0 0% 100% / 0.07),
+    0 1px 2px hsl(0 0% 0% / 0.08),
+    0 24px 60px -12px hsl(30 20% 10% / 0.28);
+  overflow: hidden;
+}
+.frame-bar {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-bottom: 1px solid hsl(0 0% 100% / 0.06);
+}
+.frame-bar i {
+  width: 9px;
+  height: 9px;
+  border-radius: 999px;
+  background: hsl(0 0% 100% / 0.14);
+}
+.frame-bar span {
+  margin-left: auto;
+  margin-right: auto;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: hsl(0 0% 100% / 0.42);
+  transform: translateX(-16px);
+}
+@media (max-width: 639px) {
+  .frame { border-radius: 10px; }
+  .frame-bar { height: 22px; padding: 0 8px; gap: 4px; }
+  .frame-bar i { width: 6px; height: 6px; }
+  .frame-bar span { font-size: 9px; transform: translateX(-10px); }
 }
 
-.dark .bg-grid-pattern {
-  background-size: 32px 32px;
-  background-image: 
-    linear-gradient(to right, rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-    linear-gradient(to bottom, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
+/* ---------------------------------------------------------------
+   Motion. Everything below is scroll-linked and runs on the compositor
+   (transform / opacity) where the browser supports scroll timelines.
+   Without support, or with reduced motion, the page is simply static.
+   --------------------------------------------------------------- */
+
+/* Product tour: the active screen cross-fades in (driven by tour.tsx). */
+.tour-shot {
+  opacity: 0;
+  transform: translateY(14px) scale(0.985);
+  transition:
+    opacity 420ms cubic-bezier(0.23, 1, 0.32, 1),
+    transform 700ms cubic-bezier(0.23, 1, 0.32, 1);
+}
+.tour-shot[data-active='true'] {
+  opacity: 1;
+  transform: none;
+}
+.tour-step {
+  transition: opacity 300ms ease-out;
 }
 
-/* Gradient accents */
-.bg-gradient-hero {
-  background: radial-gradient(circle at 35% 0%, rgba(59, 130, 246, 0.12) 0%, transparent 55%),
-              radial-gradient(circle at 85% 25%, rgba(99, 102, 241, 0.08) 0%, transparent 45%);
+@media (prefers-reduced-motion: reduce) {
+  .tour-shot,
+  .tour-step {
+    transition: none;
+  }
+  .tour-shot {
+    transform: none;
+  }
 }
 
-.dark .bg-gradient-hero {
-  background: radial-gradient(circle at 35% 0%, rgba(59, 130, 246, 0.16) 0%, transparent 55%),
-              radial-gradient(circle at 85% 25%, rgba(99, 102, 241, 0.10) 0%, transparent 45%);
+@media (prefers-reduced-motion: no-preference) {
+  @supports (animation-timeline: view()) {
+    /* Hero screenshot: starts tilted back, settles flat as it scrolls up. */
+    .hero-settle {
+      transform-origin: 50% 0%;
+      animation: hero-settle linear both;
+      animation-timeline: view();
+      animation-range: cover 0% cover 50%;
+    }
+    @keyframes hero-settle {
+      from {
+        transform: perspective(1800px) rotateX(16deg) scale(0.93);
+      }
+      to {
+        transform: none;
+      }
+    }
+
+    /* Six-month timeline: the rail draws down as the list is read. */
+    .rail-draw {
+      transform-origin: 50% 0%;
+      animation: rail-draw linear both;
+      animation-timeline: view();
+      animation-range: entry 40% cover 70%;
+    }
+    @keyframes rail-draw {
+      from {
+        transform: scaleY(0);
+      }
+      to {
+        transform: scaleY(1);
+      }
+    }
+    /* Each stage's marker fills as the rail reaches it. */
+    .rail-dot {
+      animation: rail-dot linear both;
+      animation-timeline: view();
+      animation-range: entry 80% cover 45%;
+    }
+    @keyframes rail-dot {
+      from {
+        background-color: hsl(var(--background));
+      }
+      to {
+        background-color: hsl(var(--foreground));
+      }
+    }
+  }
+
+  @supports (animation-timeline: scroll()) {
+    /* Header: transparent at the top, a solid bar with a hairline once the page moves. */
+    .site-header {
+      animation: header-condense linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 96px;
+    }
+    @keyframes header-condense {
+      from {
+        background-color: hsl(var(--background) / 0);
+        box-shadow: 0 1px 0 hsl(var(--border) / 0);
+      }
+      to {
+        background-color: hsl(var(--background) / 0.96);
+        box-shadow: 0 1px 0 hsl(var(--border));
+      }
+    }
+    .site-header-inner {
+      animation: header-inner linear both;
+      animation-timeline: scroll(root);
+      animation-range: 0 96px;
+    }
+    @keyframes header-inner {
+      from {
+        transform: translateY(6px);
+      }
+      to {
+        transform: none;
+      }
+    }
+  }
 }
 
-/* Subtle glow box */
-.glow-card {
-  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+/* Without scroll timelines the header is always the solid bar. */
+@supports not (animation-timeline: scroll()) {
+  .site-header {
+    background-color: hsl(var(--background) / 0.92);
+    box-shadow: 0 1px 0 hsl(var(--border));
+  }
 }
-
-.glow-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 12px 32px -8px rgba(59, 130, 246, 0.12);
-}
-
-.dark .glow-card:hover {
-  box-shadow: 0 12px 32px -8px rgba(59, 130, 246, 0.22);
+@media (prefers-reduced-motion: reduce) {
+  .site-header {
+    background-color: hsl(var(--background) / 0.92);
+    box-shadow: 0 1px 0 hsl(var(--border));
+  }
 }

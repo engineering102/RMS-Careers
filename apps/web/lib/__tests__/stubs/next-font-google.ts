@@ -10,5 +10,6 @@ function stubFont(options: FontOptions = {}) {
   };
 }
 
-export const Inter = stubFont;
-export const JetBrains_Mono = stubFont;
+export const Geist = stubFont;
+export const Geist_Mono = stubFont;
+export const Instrument_Serif = stubFont;

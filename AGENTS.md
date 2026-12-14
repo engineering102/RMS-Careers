@@ -6,7 +6,7 @@ This document is the authoritative engineering instruction guide for **Codex** w
 
 ## 1. Project Overview
 
-**RMS Careers** (Rising Mind Solutions) is an enterprise-grade technical career-readiness, curriculum delivery, and campus placement platform engineered for B.Tech engineering students across disciplines and academic years.
+**RMS Careers** (Rising Mind Solutions) is an enterprise-grade technical career-readiness, curriculum delivery, and campus placement platform for college students across disciplines and academic years, preparing them for careers in tech.
 
 The institutional business model is college-led (B2B partnerships / MoUs). The platform bridges academic theory and industry engineering hiring standards through pattern-based problem solving, production-grade project development, and structured placement preparation.
 
@@ -109,7 +109,7 @@ pnpm --filter @rms/db db:studio      # Open Drizzle Studio visual editor
 - **Server Components by Default**: Place `'use client'` strictly at the top of files that require client state, browser APIs, or event handlers.
 - **Data & Presentation Separation**: Marketing copy, headlines, features, and roadmaps must live in structured data files (e.g. `apps/web/lib/data/homepage-content.ts`), not hardcoded directly into JSX.
 - **Database Access**: Direct database operations (`db.query.*`, `db.insert.*`) must only occur in Server Components, Server Actions (`actions.ts`), or server query files (`lib/db/queries/*.ts`). Mark server-only files with `import 'server-only';`.
-- **Anonymous DSA Model**: Guest learning (`apps/web/lib/client/anonymous-progress.ts`) operates exclusively in client-side `localStorage`. It must never attempt database writes or require user login.
+- **Public Site Scope**: `apps/web` is a single marketing homepage plus login and legal pages. The Programs (`/programs`), Students (`/learn`, guest DSA) and Resources (`/curriculum`) pages were retired in 2026-12 and redirect to `/`; do not reintroduce them without approval.
 
 ### 4.3 Error Handling & Status Responses
 - Server Actions must return structured objects `{ success: boolean, message?: string, error?: string, data?: T }` rather than throwing uncaught exceptions to the client.

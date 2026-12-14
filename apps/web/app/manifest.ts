@@ -7,12 +7,12 @@ export default function manifest(): MetadataRoute.Manifest {
     name: 'RMS Careers',
     short_name: 'RMS Careers',
     description:
-      'Career-readiness programs, curriculum, and free DSA practice for B.Tech engineering students.',
+      'A six-month career readiness program, run with partner colleges.',
     start_url: '/',
     scope: '/',
     display: 'standalone',
-    background_color: '#f8f9fc',
-    theme_color: '#2563eb',
+    background_color: '#f9f8f5',
+    theme_color: '#181716',
     categories: ['education'],
     icons: [
       { src: '/icons/icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
@@ -20,8 +20,8 @@ export default function manifest(): MetadataRoute.Manifest {
       { src: '/icons/icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' }
     ],
     shortcuts: [
-      { name: 'Programs', url: '/programs' },
-      { name: 'DSA Practice', url: '/learn/dsa' }
+      { name: 'How It Works', url: '/#program' },
+      { name: 'Partner With RMS', url: '/#partner' }
     ]
   };
 }
