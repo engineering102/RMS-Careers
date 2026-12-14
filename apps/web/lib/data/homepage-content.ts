@@ -23,6 +23,8 @@ export interface Screen {
   alt: string;
   /** Path shown in the browser frame above the screenshot. */
   address: string;
+  /** The same screen captured at phone width (390px), shown in a phone frame below 768px. */
+  phoneSrc: string;
 }
 
 // Hero. The headline is split so "offer letter" can be set in italic.
@@ -35,7 +37,8 @@ export const heroContent = {
   screen: {
     src: '/images/homepage/tour/01-overview.webp',
     alt: 'The RMS student portal home screen: the next quiz, XP, streak, problems solved and what is due this week',
-    address: 'student.rms-careers.com/overview'
+    address: 'student.rms-careers.com/overview',
+    phoneSrc: '/images/homepage/tour/phone-01-overview.webp'
   } satisfies Screen
 };
 
@@ -48,51 +51,60 @@ export const tourContent = {
   steps: [
     {
       id: 'overview',
+      short: 'Home',
       title: 'A home screen that says what is next',
       body: 'Each student opens the portal to the next lecture, quiz or project, their streak and XP, and everything due this week.',
       screen: heroContent.screen
     },
     {
       id: 'curriculum',
+      short: 'Curriculum',
       title: 'The curriculum, week by week',
       body: 'Lectures, notes, quizzes and projects are laid out by week, with the deadlines your college agrees to. Students see exactly where they are.',
       screen: {
         src: '/images/homepage/tour/02-curriculum.webp',
         alt: 'A batch curriculum timeline with the current week, its lectures and completion progress',
-        address: 'student.rms-careers.com/batches'
+        address: 'student.rms-careers.com/batches',
+        phoneSrc: '/images/homepage/tour/phone-02-curriculum.webp'
       }
     },
     {
       id: 'dsa',
+      short: 'DSA',
       title: 'DSA practice, one pattern at a time',
       body: 'The Pattern Path runs for 26 weeks. Each week opens with the signal, the core move and the usual trap, then climbs from a warm-up to interview-level problems.',
       screen: {
         src: '/images/homepage/tour/03-pattern-path.webp',
         alt: 'The Pattern Path DSA sheet: week one pattern card and its problems with difficulty and progress',
-        address: 'student.rms-careers.com/dsa/pattern-path'
+        address: 'student.rms-careers.com/dsa/pattern-path',
+        phoneSrc: '/images/homepage/tour/phone-03-pattern-path.webp'
       }
     },
     {
       id: 'live',
+      short: 'Live classes',
       title: 'Live classes, with attendance taken for you',
       body: 'Classes run on Zoom. Attendance comes back on its own: who joined, for how long, and who missed, class by class.',
       screen: {
         src: '/images/homepage/tour/04-attendance.webp',
         alt: 'Attendance for a recurring live class: classes held, average attendance and present and absent counts per class',
-        address: 'admin.rms-careers.com/live-lectures'
+        address: 'admin.rms-careers.com/live-lectures',
+        phoneSrc: '/images/homepage/tour/phone-04-attendance.webp'
       }
     },
     {
       id: 'report',
+      short: 'Report',
       title: 'A report your college can act on',
       body: 'Faculty and placement officers see engagement, lectures, DSA and quiz scores by batch, and which students need attention this week.',
       screen: {
         src: '/images/homepage/tour/05-college-report.webp',
         alt: 'College analytics: students, engagement, lectures completed, DSA solved, quiz attempts and students needing attention',
-        address: 'admin.rms-careers.com/colleges'
+        address: 'admin.rms-careers.com/colleges',
+        phoneSrc: '/images/homepage/tour/phone-05-college-report.webp'
       }
     }
-  ] satisfies Array<{ id: string; title: string; body: string; screen: Screen }>
+  ] satisfies Array<{ id: string; short: string; title: string; body: string; screen: Screen }>
 };
 
 // The program, stage by stage

@@ -221,6 +221,25 @@
   color: hsl(0 0% 100% / 0.42);
   transform: translateX(-16px);
 }
+/* Phone-width screens (hero and tour below md): a slim neutral bezel. */
+.phone {
+  padding: 7px;
+  border-radius: 2.1rem;
+  background: hsl(30 6% 12%);
+  box-shadow:
+    0 0 0 1px hsl(0 0% 100% / 0.08),
+    0 1px 2px hsl(0 0% 0% / 0.1),
+    0 28px 60px -16px hsl(30 20% 8% / 0.45);
+}
+
+/* Sideways scrollers (tour carousel, photo row) keep native touch scrolling without a visible bar. */
+.no-scrollbar {
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
 @media (max-width: 639px) {
   .frame { border-radius: 10px; }
   .frame-bar { height: 22px; padding: 0 8px; gap: 4px; }

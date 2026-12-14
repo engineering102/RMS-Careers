@@ -19,9 +19,10 @@ export function OriginSection() {
         <figcaption className="mt-3 text-[14px] text-muted-foreground">{lead.caption}</figcaption>
       </figure>
 
-      <div className="mt-6 grid grid-cols-1 gap-6 sm:grid-cols-3">
+      {/* Phones: one sideways row instead of three tall stacked photos. */}
+      <div className="no-scrollbar -mx-6 mt-6 flex snap-x snap-mandatory scroll-px-6 gap-4 overflow-x-auto px-6 sm:mx-0 sm:grid sm:grid-cols-3 sm:gap-6 sm:overflow-visible sm:px-0">
         {rest.map((photo) => (
-          <figure key={photo.src}>
+          <figure key={photo.src} className="w-[64%] shrink-0 snap-start sm:w-auto">
             <div className="relative aspect-[4/5] overflow-hidden rounded-xl bg-muted">
               <Image src={photo.src} alt={photo.alt} fill className="object-cover" sizes="(min-width: 1024px) 210px, (min-width: 640px) 33vw, 100vw" />
             </div>
