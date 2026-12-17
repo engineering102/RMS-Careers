@@ -17,6 +17,7 @@ interface WorkspaceTab {
 const TABS: WorkspaceTab[] = [
   { id: 'curriculum', label: 'Curriculum Timeline', href: (id) => `/batches/${id}` },
   { id: 'live', label: 'Live Lectures', href: (id) => `/batches/${id}/live` },
+  { id: 'attendance', label: 'Attendance', href: (id) => `/batches/${id}/attendance` },
   { id: 'announcements', label: 'Announcements', href: null }
 ];
 

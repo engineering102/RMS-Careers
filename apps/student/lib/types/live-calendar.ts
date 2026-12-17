@@ -1,4 +1,5 @@
 import type { CalendarView, LectureOccurrence } from '@/lib/live/calendar';
+import type { StudentClassState } from '@/lib/live/student-attendance';
 
 /**
  * Why a session has no Join link: the batch is completed ('read_only'), the schedule is over ('ended'), the stored
@@ -26,6 +27,10 @@ export interface CalendarEvent extends LectureOccurrence {
   ended: boolean;
   /** An admin cancelled this class (Zoom-managed sessions only). */
   cancelled: boolean;
+  /** This student's attendance at the class once it has ended (Zoom-managed sessions only), else null. */
+  attendance: StudentClassState | null;
+  /** Minutes counted from Zoom, when there is an attendance row. */
+  attendanceMinutes: number | null;
 }
 
 export interface LiveCalendarData {

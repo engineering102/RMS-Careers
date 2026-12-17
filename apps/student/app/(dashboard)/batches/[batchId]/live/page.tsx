@@ -4,6 +4,7 @@ import { formatIstDateTime, istDateOf } from '@rms/academic/live-sessions';
 import { requireStudentEntitlement, assertBatchEntitlement } from '@/lib/db/queries/entitlements';
 import { getPublishedLiveSessions, getZoomSessionStates } from '@/lib/db/queries/live-sessions';
 import { JOIN_NOTICES, type JoinNotice } from '@/lib/db/queries/live-join';
+import { getStudentAttendance } from '@/lib/db/queries/live-attendance';
 import { formatLongDate } from '@/lib/live/calendar';
 import { parseCalendarParams } from '@/lib/live/calendar';
 import { buildLiveCalendar, nextLecture } from '@/lib/live/live-calendar-data';
@@ -61,8 +62,11 @@ export default async function BatchLivePage({ params, searchParams }: BatchLiveP
   const basePath = `/batches/${batchId}/live`;
   const { view, anchor } = parseCalendarParams(query, istDateOf(now));
   const zoomIds = sessions.filter((s) => s.deliveryMode === 'zoom_managed').map((s) => s.id);
-  const zoomStates = await getZoomSessionStates(context.student.id, zoomIds, istDateOf(now));
-  const calendar = buildLiveCalendar(sessions, { view, anchor, now, isReadOnly, zoomStates });
+  const [zoomStates, attendance] = await Promise.all([
+    getZoomSessionStates(context.student.id, zoomIds, istDateOf(now)),
+    zoomIds.length > 0 ? getStudentAttendance(context.student.id, batchId, now, istDateOf(now)) : null
+  ]);
+  const calendar = buildLiveCalendar(sessions, { view, anchor, now, isReadOnly, zoomStates, attendance: attendance?.classes });
   const upNext = isReadOnly ? null : nextLecture(sessions, now, zoomStates);
   const rawNotice = Array.isArray(query.join) ? query.join[0] : query.join;
   const joinNotice = JOIN_NOTICES.find((n) => n === rawNotice) ?? null;
