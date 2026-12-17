@@ -4,6 +4,7 @@ import { CalendarClock, ExternalLink, Repeat, Video } from 'lucide-react';
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from '@/components/ui/dialog';
 import { formatLongDate, formatTimeRange } from '@/lib/live/calendar';
 import type { CalendarEvent, CalendarLecture } from '@/lib/types/live-calendar';
+import { CLASS_STATE_LABELS } from '@/lib/live/student-attendance';
 import { eventTone } from './live-event-tones';
 
 interface LectureDetailsDialogProps {
@@ -86,8 +87,14 @@ function DetailsBody({ event, lecture }: { event: CalendarEvent; lecture: Calend
 }
 
 function unavailableMessage(lecture: CalendarLecture, event: CalendarEvent): string {
-  if (lecture.linkState === 'read_only') return 'This batch is completed, so the meeting link is no longer shown.';
   if (event.cancelled) return 'This class was cancelled.';
+  if (event.attendance === 'present' || event.attendance === 'absent' || event.attendance === 'excused') {
+    const minutes = event.attendanceMinutes !== null ? ` (${event.attendanceMinutes} of ${event.endMinutes - event.startMinutes} min)` : '';
+    return `This lecture has ended. Your attendance: ${CLASS_STATE_LABELS[event.attendance]}${minutes}.`;
+  }
+  if (event.attendance === 'recording') return 'This lecture has ended. Your attendance appears shortly.';
+  if (event.attendance === 'not_held') return 'This lecture has ended. It was not held on Zoom, so no attendance was recorded.';
+  if (lecture.linkState === 'read_only') return 'This batch is completed, so the meeting link is no longer shown.';
   if (lecture.linkState === 'ended' || event.ended) return 'This lecture has ended.';
   if (lecture.linkState === 'not_registered') return 'You’re not registered for this class yet. Try again in a few minutes.';
   return 'Meeting link unavailable. Contact your coordinator.';

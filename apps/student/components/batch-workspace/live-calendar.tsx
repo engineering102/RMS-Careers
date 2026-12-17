@@ -15,6 +15,7 @@ import {
 } from '@/lib/live/calendar';
 import type { CalendarEvent, CalendarLecture, LiveCalendarData } from '@/lib/types/live-calendar';
 import { LectureDetailsDialog } from './lecture-details-dialog';
+import { CLASS_STATE_LABELS } from '@/lib/live/student-attendance';
 import { eventTone } from './live-event-tones';
 
 const HOUR_PX = 56;
@@ -114,8 +115,16 @@ function istMinutesOfDay(instant: Date): number {
   return ((minutes % 1440) + 1440) % 1440;
 }
 
+/** Short state of a class for labels: cancelled, the student's attendance once known, else ended. */
+function eventState(event: CalendarEvent): string | null {
+  if (event.cancelled) return 'Cancelled';
+  if (event.attendance) return CLASS_STATE_LABELS[event.attendance];
+  return event.ended ? 'Ended' : null;
+}
+
 function eventLabel(lecture: CalendarLecture, event: CalendarEvent): string {
-  const state = event.cancelled ? ', cancelled' : event.ended ? ', ended' : '';
+  const label = eventState(event);
+  const state = label ? `, ${label.toLowerCase()}` : '';
   return `${lecture.title}, ${formatShortDate(event.date)}, ${formatTimeRange(event.startMinutes, event.endMinutes)} IST${state}`;
 }
 
@@ -397,7 +406,7 @@ function Agenda({ days, today, eventsByDay, lectureById, onSelect, emptyLabel }:
                     <span className="min-w-0">
                       <span className="block truncate text-sm font-semibold text-foreground">{lecture.title}</span>
                       <span className="block text-xs text-muted-foreground">
-                        {formatTimeRange(event.startMinutes, event.endMinutes)} IST{event.cancelled ? ' · Cancelled' : event.ended ? ' · Ended' : ''}
+                        {formatTimeRange(event.startMinutes, event.endMinutes)} IST{eventState(event) ? ` · ${eventState(event)}` : ''}
                       </span>
                     </span>
                   </button>

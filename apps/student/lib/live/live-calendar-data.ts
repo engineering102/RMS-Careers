@@ -2,6 +2,7 @@ import { describeSchedule, hasEnded, istDateOf, parseZoomMeetingUrl } from '@rms
 import { nextHeldClass } from '@rms/academic/live-zoom';
 import type { StudentLiveSession, ZoomSessionStudentState } from '@/lib/db/queries/live-sessions';
 import type { CalendarLecture, LectureLinkState, LiveCalendarData } from '@/lib/types/live-calendar';
+import type { StudentClassAttendance } from './student-attendance';
 import { expandOccurrences, gridHours, visibleDays, type CalendarView } from './calendar';
 
 /** The permanent RMS join link of a Zoom-managed session (app/live/join/[sessionId]/route.ts). */
@@ -24,9 +25,12 @@ export function buildLiveCalendar(
     now: Date;
     isReadOnly: boolean;
     zoomStates?: ReadonlyMap<string, ZoomSessionStudentState>;
+    /** This student's past classes (getStudentAttendance), shown on the matching calendar events. */
+    attendance?: readonly StudentClassAttendance[];
   }
 ): LiveCalendarData {
   const { view, anchor, now, isReadOnly, zoomStates } = options;
+  const attendanceByKey = new Map((options.attendance ?? []).map((c) => [`${c.sessionId}:${c.classDate}`, c]));
   const days = visibleDays(view, anchor);
   const nowMs = now.getTime();
 
@@ -62,7 +66,9 @@ export function buildLiveCalendar(
   const events = expandOccurrences(sessions, days).map((occurrence) => ({
     ...occurrence,
     ended: new Date(occurrence.end).getTime() <= nowMs,
-    cancelled: cancelledKeys.has(occurrence.key)
+    cancelled: cancelledKeys.has(occurrence.key),
+    attendance: attendanceByKey.get(occurrence.key)?.state ?? null,
+    attendanceMinutes: attendanceByKey.get(occurrence.key)?.minutesAttended ?? null
   }));
   const { startHour, endHour } = gridHours(sessions);
 
