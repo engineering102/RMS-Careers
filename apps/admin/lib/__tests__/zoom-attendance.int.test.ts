@@ -3,7 +3,20 @@ import { describe, it, expect, vi, beforeAll, afterAll } from 'vitest';
 // Live attendance (Phase 3): the real attendance store driven by the sync, with a fake Zoom client (no Zoom call).
 vi.mock('server-only', () => ({}));
 
-import { db, batches, colleges, programs, students, enrollments, batchLiveSessions, liveSessionOccurrences, liveAttendance, users } from '@rms/db';
+import {
+  db,
+  batches,
+  colleges,
+  programs,
+  students,
+  enrollments,
+  batchLiveSessions,
+  liveSessionOccurrences,
+  liveSessionRegistrants,
+  liveSessionZoomSeries,
+  liveAttendance,
+  users
+} from '@rms/db';
 import { and, eq, inArray } from 'drizzle-orm';
 import { zoomLiveStore } from '../db/queries/zoom-live';
 import {
@@ -82,6 +95,13 @@ describe('Live attendance on the test database', { timeout: 90000 }, () => {
     sessionId = session.id;
     // Series and tickets are created before the first class (12:00 IST on 14 Dec).
     await syncZoomSession(sessionId, { client, store: zoomLiveStore, now: new Date('2026-12-14T06:30:00Z'), budget: { calls: 20 } });
+    // The store stamps tickets with the database clock; pin them to the simulated sync time so the test does not
+    // depend on the real date (after 15 Dec 2026 every ticket looked newer than the classes and counted for none).
+    const series = db.select({ id: liveSessionZoomSeries.id }).from(liveSessionZoomSeries).where(eq(liveSessionZoomSeries.liveSessionId, sessionId));
+    await db
+      .update(liveSessionRegistrants)
+      .set({ createdAt: new Date('2026-12-14T06:30:00Z') })
+      .where(inArray(liveSessionRegistrants.seriesId, series));
     participants = [
       { registrantId: `zr-${email(1)}`, email: email(1), joinTime: '2026-12-15T13:40:00Z', leaveTime: '2026-12-15T14:40:00Z' }, // 50 min
       { registrantId: `zr-${email(2)}`, email: email(2), joinTime: '2026-12-15T13:30:00Z', leaveTime: '2026-12-15T13:45:00Z' }, // 15 min
